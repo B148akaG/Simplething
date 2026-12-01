@@ -1,0 +1,18 @@
+# Python virtual environments (installed libraries, never committed)
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Tool caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets (SEC-5): environment files must never reach the public repo
+*.env
+.env.*
+*.env.*
