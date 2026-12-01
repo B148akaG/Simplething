@@ -16,7 +16,7 @@ The user is a beginner at coding and wants to understand each step, not just get
 
 ## Stack
 
-Python 3.13, FastAPI, PostgreSQL (SQLite allowed in unit tests), Docker + Docker Compose, gateway via Traefik or Nginx, GitHub Actions CI. Development happens in GitHub Codespaces (Docker preinstalled). Repo is public on GitHub.
+Python 3.14, FastAPI, PostgreSQL (SQLite allowed in unit tests), Docker + Docker Compose, gateway via Traefik or Nginx, GitHub Actions CI. Development happens in GitHub Codespaces (Docker preinstalled). Repo is public on GitHub.
 
 ## Architecture rules
 

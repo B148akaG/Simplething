@@ -85,7 +85,7 @@ Key microservice rules we will follow:
 
 | Topic | Recommendation | Why (for a beginner) |
 |-------|----------------|----------------------|
-| Language | **Python 3.13** | Most readable language, huge community |
+| Language | **Python 3.14** | Most readable language, huge community |
 | Web framework | **FastAPI** | Little code, automatic API docs page, built-in input validation |
 | Database | **PostgreSQL** (SQLite for local tests) | Industry standard, free |
 | Containers | **Docker + Docker Compose** | Run all services with `docker compose up` |
@@ -163,6 +163,7 @@ Each phase = one or more small Pull Requests, reviewed before merge.
 | 2026-11-26 | Stack: Python + FastAPI, PostgreSQL, Docker Compose |
 | 2026-11-26 | Repo: public on GitHub, developed in Codespaces, CI on GitHub Actions |
 | 2026-11-26 | v1 is API only (no web page) |
+| 2026-11-26 | Python 3.14 instead of 3.13: same version as the Codespace, CI and Docker |
 
 ## Glossary
 
