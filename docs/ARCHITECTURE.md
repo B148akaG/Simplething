@@ -19,6 +19,8 @@ Simplething/
         ├── pyproject.toml
         ├── requirements.txt
         ├── requirements-dev.txt
+        ├── Dockerfile      recette de l'image Docker
+        ├── .dockerignore   fichiers exclus de l'image
         ├── .venv/          (non commité) environnement virtuel
         ├── app/
         │   ├── __init__.py
@@ -111,3 +113,33 @@ Le test de `/health`.
 | `assert ...` | mot-clé Python | Si la condition est fausse, le test échoue. |
 
 Structure du test, en 3 temps : **appeler** (`client.get`), puis **vérifier le code** (`200`), puis **vérifier le contenu**.
+
+### `Dockerfile`
+La « recette » pour construire l'image Docker du service : une boîte qui contient Python, les dépendances et
+notre code, et qui tourne de la même façon partout (Codespace, CI, serveur).
+
+| Instruction | Rôle |
+|-------------|------|
+| `FROM python:3.14-slim` | Part de l'image officielle Python. `slim` = version allégée : moins de paquets système, donc moins de failles possibles. |
+| `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1` | Pas de fichiers `.pyc` inutiles, et logs affichés immédiatement. |
+| `WORKDIR /app` | Dossier de travail dans le conteneur. |
+| `RUN useradd ... appuser` | Crée un utilisateur sans droits, sans mot de passe ni shell. Placé tôt : cette étape ne change jamais, elle reste donc toujours en cache. |
+| `COPY requirements.txt .` puis `RUN pip install ...` | Installe **seulement** les dépendances d'exécution (pas les outils de test). `--no-cache-dir` évite de garder les téléchargements dans l'image. |
+| `COPY app/ ./app/` | Copie le code, sans les tests, dans `/app/app/` (la destination est relative au `WORKDIR`). Les fichiers appartiennent à root : `appuser` peut les lire mais pas les modifier. |
+| `USER appuser` | À partir d'ici, tout tourne avec cet utilisateur, pas en root (règle du projet). Doit venir **après** `pip install`, qui a besoin des droits root. |
+| `EXPOSE 8000` | Documente le port d'écoute. |
+| `CMD ["uvicorn", "app.main:app", ...]` | Démarre le serveur : `app.main:app` = « l'objet `app` du fichier `app/main.py` ». `0.0.0.0` = accepte les connexions venant de l'extérieur du conteneur. |
+
+**Pourquoi copier `requirements.txt` avant le code ?** Docker garde en cache chaque étape. Tant que
+`requirements.txt` ne change pas, l'installation (lente) est réutilisée, et seule la copie du code est refaite.
+
+**Pourquoi cet ordre ?** Les étapes qui changent le moins vont en haut (cache). Mais `USER` est une exception
+qui dépend des droits : tout ce qui demande root (créer l'utilisateur, installer les paquets) doit passer avant.
+
+**Pourquoi non-root ?** Si quelqu'un trouve une faille dans l'app et prend le contrôle du processus, il n'a que
+les droits de `appuser` : il ne peut pas modifier le système du conteneur ni installer d'outils.
+
+### `.dockerignore`
+Comme `.gitignore`, mais pour Docker : la liste des fichiers que Docker n'envoie jamais dans la construction de
+l'image. On exclut `.venv/` (les bibliothèques sont réinstallées dans l'image), les caches, `tests/`, et surtout
+les fichiers `.env` (secrets, SEC-5), pour qu'un secret ne finisse jamais dans une image.

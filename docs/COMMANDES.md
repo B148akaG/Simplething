@@ -23,6 +23,24 @@ Mis à jour au fur et à mesure.
 | `git checkout main` | Revient sur la branche `main`. |
 | `git pull --ff-only origin main` | Récupère la dernière version de `main` depuis GitHub (par exemple après la fusion d'une PR). |
 
+## Git : commits
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `git add <fichiers ou dossiers>` | Met des fichiers dans la **zone de préparation** (*staging*) : la liste de ce qui partira dans le prochain commit. Un dossier ajoute tout son contenu (sauf ce qui est dans `.gitignore`). |
+| `git add --dry-run <...>` | Simule le `git add` : montre ce qui serait ajouté, sans rien faire. Pratique pour vérifier que le `.gitignore` marche. |
+| `git restore --staged <fichier>` | Retire un fichier de la préparation (ses modifications sont gardées). |
+| `git commit -m "titre" -m "corps"` | Enregistre la préparation dans l'historique, avec un message. |
+| `git push -u origin <branche>` | Envoie les commits de la branche sur GitHub (`origin`). `-u` relie la branche locale à celle de GitHub : ensuite, un simple `git push` suffit. |
+| `git log --oneline` | Affiche l'historique, un commit par ligne (identifiant court + titre). |
+
+Bonnes pratiques :
+- **Un commit = une idée** (ex. : un commit pour la doc, un pour le code).
+- Titre au format *Conventional Commits* : `docs:` (documentation), `feat:` (fonctionnalité), `fix:` (correction), `ci:` (CI), `test:` (tests).
+- Dans `git status` : `Changes to be committed` = préparé, `Changes not staged` = modifié mais pas préparé, `Untracked` = nouveau, pas encore suivi.
+
+## Git : branches existantes
+
 Branches créées jusqu'ici :
 - `docs/spec-v1` : la spec et CLAUDE.md (phase 0, PR #1).
 - `phase1/hello-service` : le service hello-world et la CI (phase 1).
@@ -77,3 +95,30 @@ Lire le résultat de pytest :
 - `collected 1 item` : pytest a trouvé 1 test.
 - `tests/test_health.py .` : chaque `.` est un test réussi (`F` = échoué, `E` = erreur).
 - `1 passed, 1 warning` : le bilan. Un *warning* n'est pas un échec, mais il signale quelque chose à corriger.
+
+## Docker
+
+À lancer depuis la racine du projet.
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `docker build -t hello-service services/hello-service` | Construit l'image à partir du Dockerfile du dossier donné (le *contexte de build*). `-t` lui donne un nom (*tag*), ici `hello-service` (= `hello-service:latest`). |
+| `docker run --rm hello-service id` | Crée un conteneur à partir de l'image, mais lance `id` à la place du `CMD` : affiche l'utilisateur courant. `--rm` supprime le conteneur une fois terminé. |
+| `docker run --rm -d -p 8000:8000 --name hello hello-service` | Lance le serveur en arrière-plan (`-d`, *detached*). `-p 8000:8000` = port 8000 de ma machine → port 8000 du conteneur. `--name` lui donne un nom pratique. Affiche l'identifiant (ID) du conteneur créé. |
+| `curl http://localhost:8000/health` | Envoie une requête HTTP GET et affiche la réponse. Ajouter `-s` (*silent*) pour masquer le tableau de progression. |
+| `docker ps` | Liste les conteneurs en cours d'exécution. |
+| `docker logs hello` | Affiche ce que le conteneur a écrit (logs d'uvicorn). |
+| `docker stop hello` | Arrête le conteneur (et le supprime, grâce au `--rm`). |
+
+Lire la sortie de `docker build` :
+- `[1/6]`, `[2/6]`… : une étape par instruction du Dockerfile. `CACHED` = étape réutilisée du cache.
+- `FROM ...python:3.14-slim@sha256:...` : Docker affiche le *digest*, l'empreinte exacte de l'image de base utilisée.
+- `WARNING: Running pip as the 'root' user` : normal dans un Dockerfile (le conteneur est isolé et Python est
+  dans `/usr/local`, séparé des paquets Debian). Ce n'est pas une erreur.
+
+Lire les logs d'uvicorn :
+- `Started server process [1]` : uvicorn est le processus n°1 (PID 1) du conteneur, c'est lui « le conteneur ».
+- `172.17.0.1:52016 - "GET /health HTTP/1.1" 200 OK` : la requête vient de `172.17.0.1`, la passerelle du réseau
+  Docker, donc de **l'extérieur** du conteneur. C'est pour ça qu'uvicorn doit écouter sur `0.0.0.0` et pas `127.0.0.1`.
+
+Résultat attendu de `id` : `uid=10001(appuser)`. Si on voyait `uid=0(root)`, le `USER` ne serait pas appliqué.
