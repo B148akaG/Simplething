@@ -47,8 +47,11 @@ jobs:
           cache-dependency-path: services/hello-service/requirements-dev.txt
 
       # 3. Install the service + development tools (pytest, ruff, mypy...).
+      #    pip itself is upgraded first: an old pip has known vulnerabilities (found by pip-audit).
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
 
       # 4. Lint: likely bugs, import order, security rules (config in pyproject.toml).
       - name: Lint (ruff check)
@@ -66,3 +69,15 @@ jobs:
       # --cov-fail-under=80 makes this step fail if test coverage drops below 80% (project rule).
       - name: Tests (pytest + coverage)
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+
+      # 8. SAST (Static Application Security Testing): Bandit looks for dangerous code patterns
+      #    in our Python code (hardcoded passwords, eval, insecure random, shell injection...).
+      #    tests/ is NOT scanned: pytest relies on "assert", which Bandit flags (rule B101) although it's normal there.
+      - name: Security scan of the code (Bandit)
+        run: bandit -r app/
+
+      # 9. SCA (Software Composition Analysis, SEC-6): pip-audit compares every installed package
+      #    (ours + their sub-dependencies) to a database of known vulnerabilities (CVE).
+      #    With no arguments, it audits the current Python environment, i.e. what we just installed.
+      - name: Dependency vulnerability scan (pip-audit)
+        run: pip-audit

@@ -59,3 +59,16 @@ Un sujet par section ; on en ajoute au fur et à mesure.
   Faire tourner le démon Docker lui-même sans les droits root.
 - [Open Container Initiative (OCI)](https://opencontainers.org/)
   Le standard d'image commun : une image construite avec Docker tourne avec Podman, et inversement.
+
+## Sécurité du code et des dépendances (SAST / SCA)
+
+- [Bandit — documentation](https://bandit.readthedocs.io/)
+  La liste des règles (`B101`, `B105`…) explique chaque motif dangereux avec un exemple.
+- [pip-audit (GitHub)](https://github.com/pypa/pip-audit)
+  Scanner de vulnérabilités des dépendances Python, maintenu par la PyPA.
+- [OSV — base de vulnérabilités open source](https://osv.dev/)
+  La base que consulte pip-audit : on peut y chercher un paquet et voir ses failles.
+- [OWASP — Source Code Analysis Tools](https://owasp.org/www-community/Source_Code_Analysis_Tools)
+  Ce qu'est le SAST, ses forces et ses limites (faux positifs, ce qu'il ne voit pas).
+- [OWASP Top 10 — A06 Vulnerable and Outdated Components](https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/)
+  Pourquoi scanner ses dépendances est l'une des 10 priorités de sécurité web.

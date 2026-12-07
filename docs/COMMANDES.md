@@ -136,3 +136,20 @@ Résultat attendu de `id` : `uid=10001(appuser)`. Si on voyait `uid=0(root)`, le
 > - `branch:` au lieu de `branches:` : syntaxe YAML valide, mais GitHub refuse les clés qu'il ne connaît pas.
 > - Chemin `.github/workflow/` (sans `s`) → `FileNotFoundError`. GitHub ne lit **que** `.github/workflows/` :
 >   un fichier mal rangé est ignoré sans aucun message.
+
+## Sécurité : Bandit et pip-audit
+
+À lancer depuis `services/hello-service/` (ou précédé de `cd /workspaces/Simplething/services/hello-service &&`).
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `.venv/bin/bandit -r app/` | **SAST** : analyse le code de `app/` et ses sous-dossiers (`-r` = récursif) à la recherche de motifs dangereux. |
+| `.venv/bin/pip-audit` | **SCA** : compare chaque paquet installé dans le venv à une base de failles connues. Tableau : paquet, version, identifiant de la faille, version qui la corrige. |
+| `.venv/bin/python -m pip install --upgrade pip` | Met pip à jour. `python -m pip` plutôt que `pip`, car un programme qui se remplace pendant qu'il tourne peut mal finir. |
+
+> ⚠️ Pièges rencontrés :
+> - `.venv/bin/ bandit` (espace) : le shell coupe la commande en deux. Le chemin et le nom du programme sont collés.
+> - Chemin relatif (`cd services/hello-service`, `.venv/bin/...`) qui ne marche plus selon le dossier où l'on est :
+>   utiliser un chemin absolu, qui commence par `/` (`cd /workspaces/Simplething/services/hello-service`).
+> - pip-audit a trouvé 10 failles dans **pip 25.3** du venv (créé avec ce vieux pip, jamais mis à jour).
+>   Une faille peut se cacher dans l'outil d'installation lui-même, pas seulement dans nos dépendances.

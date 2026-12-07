@@ -164,3 +164,13 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 
 **Pourquoi `ruff format --check` et pas `ruff format` ?** En CI on ne modifie pas le code : on vérifie seulement.
 `--check` échoue si un fichier n'est pas bien formaté, et c'est au développeur de corriger en local.
+
+### Outils de sécurité dans la CI
+
+| Étape | Famille | Ce qu'elle cherche |
+|-------|---------|--------------------|
+| **Bandit** | **SAST** (*Static Application Security Testing*) : on lit le code sans le lancer. | Des motifs dangereux dans **notre** code : mot de passe écrit en dur, `eval`, aléatoire non sûr pour la sécurité, injection de commande shell… On l'applique à `app/`, pas à `tests/` (les `assert` de pytest seraient signalés à tort). |
+| **pip-audit** | **SCA** (*Software Composition Analysis*), SEC-6. | Des **vulnérabilités connues (CVE)** dans les bibliothèques installées, y compris les sous-dépendances qu'on n'a pas choisies (starlette, pydantic…). Il compare chaque paquet et sa version à une base publique de failles. |
+
+**Bandit fait doublon avec les règles `S` de ruff ?** En partie : ruff a réécrit la plupart des règles de Bandit.
+On garde Bandit car c'est l'outil de référence exigé par la spec, et il a quelques règles en plus.
