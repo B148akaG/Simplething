@@ -122,3 +122,17 @@ Lire les logs d'uvicorn :
   Docker, donc de **l'extérieur** du conteneur. C'est pour ça qu'uvicorn doit écouter sur `0.0.0.0` et pas `127.0.0.1`.
 
 Résultat attendu de `id` : `uid=10001(appuser)`. Si on voyait `uid=0(root)`, le `USER` ne serait pas appliqué.
+
+## YAML et workflows GitHub
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `python3 -c "import yaml; print(yaml.safe_load(open('.github/workflows/ci.yml'))[True])"` | Lit le fichier avec un lecteur YAML : s'il y a une erreur de syntaxe, il indique la ligne et la colonne. Affiche le bloc `on:` (rangé sous la clé `True`, car YAML lit le mot `on` comme « vrai »). |
+
+> ⚠️ Pièges rencontrés en YAML :
+> - `pull_request` sans `:` → `mapping values are not allowed here`. Une clé se termine toujours par `:`.
+> - `branches: - main` sur une seule ligne → `sequence entries are not allowed here`. Un élément de liste `- `
+>   va sur sa propre ligne, indenté sous la clé (ou bien en ligne : `branches: [main]`).
+> - `branch:` au lieu de `branches:` : syntaxe YAML valide, mais GitHub refuse les clés qu'il ne connaît pas.
+> - Chemin `.github/workflow/` (sans `s`) → `FileNotFoundError`. GitHub ne lit **que** `.github/workflows/` :
+>   un fichier mal rangé est ignoré sans aucun message.

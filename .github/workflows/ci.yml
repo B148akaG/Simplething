@@ -1,0 +1,68 @@
+# Continuous Integration (CI): GitHub runs these checks automatically on a fresh machine.
+# If one step fails, the whole run is red and the PR shows it before anything reaches main.
+name: CI
+
+# When to run: on every Pull Request, and on every push to main (to check what gets merged).
+# pull_request has no value = all PRs, no filter. push is limited to the "main" branch.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# Least privilege (sécurité) : le jeton GitHub du workflow peut seulement LIRE le code.
+permissions:
+  contents: read
+
+# If a new commit arrives on the same branch, cancel the old run (saves time and CI minutes).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hello-service:
+    name: hello-service (lint, types, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Every "run:" command below runs inside the service folder.
+    defaults:
+      run:
+        working-directory: services/hello-service
+
+    steps:
+      # 1. Download the repository code onto the CI machine.
+      #    persist-credentials: false = don't leave the GitHub token on disk after checkout.
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # 2. Install Python 3.14 (same version as the Dockerfile) and cache pip downloads.
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: services/hello-service/requirements-dev.txt
+
+      # 3. Install the service + development tools (pytest, ruff, mypy...).
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # 4. Lint: likely bugs, import order, security rules (config in pyproject.toml).
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      # 5. Formatting: --check fails if a file is not formatted, without modifying it.
+      - name: Format (ruff format --check)
+        run: ruff format --check .
+
+      # 6. Type checking in strict mode.
+      - name: Type check (mypy)
+        run: mypy .
+
+      # 7. Tests + coverage.
+      # --cov-fail-under=80 makes this step fail if test coverage drops below 80% (project rule).
+      - name: Tests (pytest + coverage)
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80

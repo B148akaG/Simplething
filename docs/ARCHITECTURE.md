@@ -143,3 +143,24 @@ les droits de `appuser` : il ne peut pas modifier le système du conteneur ni in
 Comme `.gitignore`, mais pour Docker : la liste des fichiers que Docker n'envoie jamais dans la construction de
 l'image. On exclut `.venv/` (les bibliothèques sont réinstallées dans l'image), les caches, `tests/`, et surtout
 les fichiers `.env` (secrets, SEC-5), pour qu'un secret ne finisse jamais dans une image.
+
+## CI : `.github/workflows/ci.yml`
+
+La **CI** (intégration continue) : GitHub lance automatiquement nos vérifications sur une machine neuve à chaque
+Pull Request. Si une étape échoue, la PR est marquée en rouge avant que le code n'arrive sur `main`.
+GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
+
+| Partie | Rôle |
+|--------|------|
+| `name: CI` | Nom affiché dans l'onglet *Actions* de GitHub et sur la PR. |
+| `on:` | Les événements qui déclenchent le workflow (PR, push sur `main`). |
+| `permissions: contents: read` | **Moindre privilège** : le jeton du workflow peut seulement lire le code. Si une action utilisée était piégée, elle ne pourrait rien modifier. |
+| `concurrency` | Annule l'ancien run quand un nouveau commit arrive sur la même branche. |
+| `jobs:` → `hello-service` | Un *job* = une suite d'étapes sur une machine (`runs-on: ubuntu-latest`). Plus tard, un job par service. |
+| `defaults.run.working-directory` | Toutes les commandes tournent dans `services/hello-service`. |
+| `uses: actions/checkout@v5` | Une *action* = un module réutilisable. Celle-ci télécharge le code du dépôt. `persist-credentials: false` évite de laisser le jeton GitHub sur le disque. |
+| `uses: actions/setup-python@v6` | Installe Python 3.14 (comme dans le Dockerfile) et garde les téléchargements pip en cache. |
+| `run: ...` | Les mêmes commandes qu'en local : `pip install`, `ruff check`, `ruff format --check`, `mypy`, `pytest --cov`. |
+
+**Pourquoi `ruff format --check` et pas `ruff format` ?** En CI on ne modifie pas le code : on vérifie seulement.
+`--check` échoue si un fichier n'est pas bien formaté, et c'est au développeur de corriger en local.
