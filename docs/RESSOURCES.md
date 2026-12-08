@@ -72,3 +72,18 @@ Un sujet par section ; on en ajoute au fur et à mesure.
   Ce qu'est le SAST, ses forces et ses limites (faux positifs, ce qu'il ne voit pas).
 - [OWASP Top 10 — A06 Vulnerable and Outdated Components](https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/)
   Pourquoi scanner ses dépendances est l'une des 10 priorités de sécurité web.
+
+## Gestion des secrets (SEC-5)
+
+- [gitleaks (GitHub)](https://github.com/gitleaks/gitleaks)
+  Le README liste les commandes (`git`, `dir`), les options et le fichier `.gitleaksignore`.
+- [actions/checkout — option `fetch-depth`](https://github.com/actions/checkout#usage)
+  Pourquoi `fetch-depth: 0` pour récupérer tout l'historique.
+- [GitHub — Push Protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection)
+  GitHub bloque le push d'un jeton reconnu, avant qu'il ne soit public.
+- [GitHub — Supprimer des données sensibles d'un dépôt](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+  Nettoyer l'historique avec `git filter-repo`, et pourquoi il faut d'abord révoquer le secret.
+- [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
+  Bonnes pratiques : stockage, rotation, détection des fuites.
+- [Docker — `docker run` et les volumes (`-v`)](https://docs.docker.com/engine/storage/volumes/)
+  Comment partager un dossier avec un conteneur.

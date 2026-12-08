@@ -153,3 +153,29 @@ Résultat attendu de `id` : `uid=10001(appuser)`. Si on voyait `uid=0(root)`, le
 >   utiliser un chemin absolu, qui commence par `/` (`cd /workspaces/Simplething/services/hello-service`).
 > - pip-audit a trouvé 10 failles dans **pip 25.3** du venv (créé avec ce vieux pip, jamais mis à jour).
 >   Une faille peut se cacher dans l'outil d'installation lui-même, pas seulement dans nos dépendances.
+
+## Secrets : gitleaks (SEC-5)
+
+À lancer depuis la racine du projet (`/workspaces/Simplething`).
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `echo $PWD` | Affiche le dossier courant. `PWD` (*Print Working Directory*) est une variable d'environnement mise à jour **automatiquement** par le shell à chaque `cd`. `$` = « remplace par la valeur de ». |
+| `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --verbose /repo` | Scanne **tout l'historique Git** à la recherche de secrets, avec l'image Docker officielle de gitleaks (rien à installer). |
+| `echo $?` | Affiche le **code de sortie** de la commande précédente : `0` = succès (aucune fuite), `1` = fuite trouvée. C'est ce code que la CI utilise pour mettre un job au vert ou au rouge. |
+
+Détail de la commande `docker run` :
+- `--rm` : supprime le conteneur à la fin (il ne sert qu'une fois).
+- `-v "$PWD:/repo"` : partage un dossier (*volume*). Gauche = chemin sur le Codespace, droite = chemin **dans** le
+  conteneur. `/repo` est un nom choisi par nous : le conteneur ne voit pas nos fichiers sans ce partage.
+  Les guillemets protègent contre les espaces dans le chemin.
+- `ghcr.io/gitleaks/gitleaks:v8.30.1` : l'image, **épinglée à une version** (même résultat en local et en CI).
+- `git` : scanner l'historique Git (chaque commit), pas seulement les fichiers actuels.
+- `--redact` : masque la valeur du secret dans l'affichage. Indispensable en CI : les logs d'un repo public sont publics.
+- `--verbose` : détaille chaque fuite (fichier, ligne, commit, règle).
+- `/repo` : le dossier à scanner, vu depuis l'intérieur du conteneur.
+
+> ⚠️ Pièges rencontrés :
+> - `echo $?` doit être lancé **juste après** la commande à vérifier : chaque commande écrase `$?`.
+> - Avec le préfixe `!` dans Claude Code, chaque commande tourne dans un **nouveau shell** : `$?` ne reflète pas
+>   la commande d'avant. Mettre les deux sur une ligne : `commande ; echo $?` (`;` = « puis »).

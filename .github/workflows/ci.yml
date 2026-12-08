@@ -81,3 +81,32 @@ jobs:
       #    With no arguments, it audits the current Python environment, i.e. what we just installed.
       - name: Dependency vulnerability scan (pip-audit)
         run: pip-audit
+
+  # Separate job: it scans the WHOLE repository (not one service), and runs in parallel with the job above.
+  secrets-scan:
+    name: secrets scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # 1. Download the code. By default checkout only fetches the LAST commit,
+      #    but a secret committed then deleted is still readable in the Git history (SEC-5).
+      #    So here we need the full history.
+      - name: Check out code (full history)
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          # 0 = no limit: fetch every commit, not only the last one.
+          fetch-depth: 0
+
+      # 2. Gitleaks compares every line of every commit to ~200 patterns of known secrets
+      #    (AWS keys, GitHub tokens, private keys, passwords in URLs...). If it finds one, the job is red.
+      #    We run its official Docker image, pinned to a version: same command locally and in CI.
+      #    -v mounts the repo inside the container at /repo.
+      - name: Scan Git history for secrets (gitleaks)
+        # git       = scan the Git history (every commit), not just the current files
+        # --redact  = hide the secret's value in the output: CI logs of a public repo are PUBLIC
+        # --verbose = print details of each leak (file, line, commit, rule)
+        # /repo     = folder to scan, as seen from inside the container
+        # Exit code: 0 = no leak (green), 1 = leak found (red).
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --verbose /repo

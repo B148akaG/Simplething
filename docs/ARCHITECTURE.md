@@ -174,3 +174,35 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 
 **Bandit fait doublon avec les règles `S` de ruff ?** En partie : ruff a réécrit la plupart des règles de Bandit.
 On garde Bandit car c'est l'outil de référence exigé par la spec, et il a quelques règles en plus.
+
+### Job `secrets-scan` : gitleaks (SEC-5)
+
+Un **deuxième job**, séparé de `hello-service` : il scanne **tout le dépôt** (pas un seul service) et tourne en
+parallèle. Il n'a pas de `working-directory` : il travaille à la racine du repo.
+
+| Partie | Rôle |
+|--------|------|
+| `fetch-depth: 0` | Par défaut, `checkout` ne télécharge que le dernier commit. `0` = sans limite : tout l'historique. Indispensable, car un secret ajouté puis supprimé reste lisible dans les anciens commits. |
+| `docker run ... gitleaks ... git --redact --verbose /repo` | Compare chaque ligne de chaque commit à ~200 modèles de secrets connus (clés AWS, jetons GitHub, clés privées…). Code de sortie `1` si une fuite est trouvée, donc job rouge. |
+
+**Pourquoi l'image Docker plutôt qu'une action GitHub ?** C'est exactement la même commande en local et en CI,
+et la version est épinglée (`v8.30.1`).
+
+**La CI arrive après le push : n'est-ce pas trop tard ?** Si, pour un repo public, le secret est exposé dès le push.
+La CI est un **filet de sécurité** (elle détecte, alerte et bloque la fusion), pas une prévention.
+On empile plusieurs couches (**défense en profondeur**) :
+
+| Couche | Quand | Rôle |
+|--------|-------|------|
+| `.gitignore` + variables d'environnement | en écrivant le code | le secret n'est jamais dans un fichier suivi par Git |
+| Hook *pre-commit* (gitleaks en local) | au `git commit` | bloque le commit sur la machine |
+| GitHub *Push Protection* | au `git push` | GitHub refuse le push s'il reconnaît un vrai jeton |
+| CI gitleaks | après le push | filet final : un hook peut être contourné (`--no-verify`) ou pas installé |
+
+**Un secret a été poussé : que faire ?**
+1. **Le considérer comme volé et le révoquer immédiatement** chez le fournisseur (en générer un nouveau). C'est la
+   vraie correction : un secret révoqué ne sert plus à rien, même s'il reste dans l'historique.
+2. Optionnel : nettoyer l'historique (`git filter-repo`) puis `git push --force`. Jamais fiable à 100 % : clones,
+   forks, caches de GitHub et robots ont pu le copier.
+3. Ajouter l'empreinte de la fuite dans `.gitleaksignore`, sinon la CI reste rouge pour toujours (elle scanne
+   tout l'historique).
