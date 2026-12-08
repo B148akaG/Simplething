@@ -181,3 +181,36 @@ Détail de la commande `docker run` :
 >   la commande d'avant. Mettre les deux sur une ligne : `commande ; echo $?` (`;` = « puis »).
 > - `gh pr checks 2 --watch` lancé **juste après** `git push` affiche l'**ancien** résultat : GitHub met quelques
 >   secondes à démarrer la nouvelle CI. Attendre 10-20 s, et vérifier que le numéro de run dans le lien a changé.
+
+## Démo gitleaks : branches, PR, e-mail des commits
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `git switch -c demo/gitleaks` | Crée une branche **à partir de la branche actuelle** et s'y place (`-c` = *create*). |
+| `cat > fichier <<'FIN'` … `FIN` | Écrit dans `fichier` tout ce qui se trouve entre les deux `FIN` (un *heredoc*). Pas de message si ça réussit. |
+| `git push -u origin demo/gitleaks` | Envoie une nouvelle branche sur GitHub. `-u` la lie à la branche distante pour les prochains `push`/`pull`. |
+| `gh pr create --draft --base X --head Y --title "…" --body "…"` | Ouvre une PR en brouillon : `--head` propose le code, `--base` le recevrait. Une base autre que `main` permet une PR qui ne montre qu'un petit changement. |
+| `gh pr checks --watch` | Sans numéro : suit les checks de la PR de la branche courante. |
+| `gh pr close 3 --delete-branch` | Ferme la PR #3 et supprime sa branche, sur GitHub et en local. |
+| `git branch -a` | Liste les branches locales **et** les copies locales des branches distantes (`remotes/origin/...`). |
+| `git ls-remote --heads origin` | Demande **à GitHub** les branches qui existent vraiment en ce moment. |
+| `git fetch --prune` | Met à jour les copies locales des branches distantes et supprime celles qui n'existent plus sur GitHub. |
+| `git config user.email "…"` | Règle l'e-mail des commits pour **ce repo** (écrit dans `.git/config`). Avec `--global` : pour tout l'utilisateur (`~/.gitconfig`). |
+| `git config --show-origin user.email` | Affiche la valeur qui **gagne** et le fichier d'où elle vient. Ajouter `--get-all` pour voir tous les niveaux. |
+| `git commit --amend --reset-author --no-edit` | Remplace le dernier commit par un nouveau avec l'auteur actuel, sans changer le message. **Seulement si le commit n'a pas encore été poussé.** |
+| `git log -1 --format='%h %ae %s'` | Le dernier commit : hash court (`%h`), e-mail de l'auteur (`%ae`), titre (`%s`). |
+
+Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/etc/gitconfig`) → utilisateur
+(`~/.gitconfig`) → repo (`.git/config`). Le plus précis gagne.
+
+> ⚠️ Pièges rencontrés :
+> - `GH007: Your push would publish a private email address` : avec l'option GitHub *Block command line pushes that
+>   expose my email*, GitHub refuse tout commit signé avec l'e-mail personnel. Solution : utiliser l'adresse anonyme
+>   `ID+pseudo@users.noreply.github.com`, puis refaire le commit non poussé (`--amend --reset-author`).
+>   Les commits déjà poussés gardent l'ancienne adresse : elle est déjà publique.
+> - Dans un Codespace, `/etc/gitconfig` contient l'e-mail personnel, et `~/.gitconfig` n'existe que dans **ce**
+>   Codespace. Dans un nouveau Codespace, vérifier `git config user.email` avant le premier commit.
+> - Un push sur une branche quelconque ne lance **pas** la CI : elle ne se déclenche que sur les PR et sur `main`.
+> - Après `gh pr close --delete-branch`, `git branch -a` peut encore afficher `remotes/origin/demo/gitleaks` :
+>   c'est une **copie locale périmée**. `git fetch --prune` la supprime.
+> - Une PR fermée reste visible sur GitHub **avec ses commits**, même si la branche est supprimée.
