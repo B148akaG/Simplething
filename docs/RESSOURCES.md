@@ -87,3 +87,73 @@ Un sujet par section ; on en ajoute au fur et à mesure.
   Bonnes pratiques : stockage, rotation, détection des fuites.
 - [Docker — `docker run` et les volumes (`-v`)](https://docs.docker.com/engine/storage/volumes/)
   Comment partager un dossier avec un conteneur.
+
+## Configuration Python : `pyproject.toml`
+
+- [PEP 518 — Le fichier `pyproject.toml` (2016)](https://peps.python.org/pep-0518/)
+  Sa naissance : déclarer les outils de build, et réserver une section `[tool.xxx]` à chaque outil.
+- [PEP 621 — Les métadonnées du projet dans `[project]` (2020)](https://peps.python.org/pep-0621/)
+  Nom, version, dépendances : écrits en données, plus en code (`setup.py`).
+- [Python Packaging User Guide — Writing your pyproject.toml](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)
+  Le guide pratique officiel.
+
+## Platform engineering et DevSecOps à l'échelle d'une entreprise
+
+**Comprendre l'idée :**
+
+- [CNCF — Platforms White Paper](https://tag-app-delivery.cncf.io/whitepapers/platforms/)
+  Ce qu'est une plateforme interne, à quoi elle sert, qui la construit. Bon point de départ.
+- [CNCF — Platform Engineering Maturity Model](https://tag-app-delivery.cncf.io/whitepapers/platform-eng-maturity-model/)
+  Les étapes pour passer de « chaque équipe se débrouille » à une plateforme commune.
+- [Martin Fowler — What I Talk About When I Talk About Platforms](https://martinfowler.com/articles/talk-about-platforms.html)
+  Article court et clair sur ce qu'est (et n'est pas) une plateforme.
+- [Spotify — How we use Golden Paths to solve fragmentation](https://engineering.atspotify.com/2020/08/how-we-use-golden-paths-to-solve-fragmentation-in-our-software-ecosystem/)
+  L'origine de l'expression *golden path* (« route pavée ») : un chemin standard recommandé, pas imposé.
+- [Team Topologies](https://teamtopologies.com/)
+  Le livre de référence sur l'organisation des équipes (équipe plateforme, équipes produit…).
+- [platformengineering.org](https://platformengineering.org/)
+  Communauté : articles, conférences, retours d'expérience.
+
+**Outils de plateforme :**
+
+- [Backstage](https://backstage.io/)
+  Portail développeur open source (créé par Spotify) : catalogue des services, modèles de nouveaux projets.
+- [GitHub — Workflows réutilisables](https://docs.github.com/en/actions/sharing-automations/reusing-workflows)
+  Un workflow de CI maintenu au centre, appelé par chaque projet en quelques lignes.
+
+**Sécurité intégrée (DevSecOps) :**
+
+- [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
+  Quelles vérifications placer à quelle étape (commit, build, déploiement).
+- [OWASP Security Champions Guide](https://owasp.org/www-project-security-champions-guidebook/)
+  Mettre en place des développeurs « relais sécurité » dans chaque équipe.
+- [OpenSSF Scorecard](https://github.com/ossf/scorecard)
+  Note automatiquement les bonnes pratiques de sécurité d'un repo (protection de branche, CI, dépendances épinglées…).
+- [SLSA — Supply-chain Levels for Software Artifacts](https://slsa.dev/)
+  Niveaux de sécurité de la chaîne de fabrication logicielle (du code source à l'image livrée).
+
+## Outils de sécurité multi-langages et centralisation des résultats
+
+- [Semgrep — documentation](https://semgrep.dev/docs/) et [Playground](https://semgrep.dev/playground)
+  SAST multi-langages ; le playground permet d'écrire et tester une règle dans le navigateur.
+- [Semgrep Community Edition (GitHub)](https://github.com/semgrep/semgrep)
+  Le moteur open source, utilisable gratuitement.
+- [MegaLinter](https://megalinter.io/)
+  Regroupe une centaine d'outils (linters, scanners) dans une seule image Docker avec une seule configuration.
+- [SARIF — format standard des résultats d'analyse](https://sarifweb.azurewebsites.net/)
+  Le format commun que la plupart des scanners savent produire.
+- [GitHub — Envoyer un fichier SARIF vers l'onglet Security](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)
+  Afficher les résultats de n'importe quel outil au même endroit que CodeQL.
+- [OWASP DefectDojo](https://github.com/DefectDojo/django-DefectDojo)
+  Plateforme open source qui importe les résultats de 150+ outils, supprime les doublons et suit leur correction.
+- [OWASP Dependency-Track](https://dependencytrack.org/)
+  Suit les composants (via les SBOM) de tous les projets et alerte quand une nouvelle faille les touche.
+
+## Sécurité de la chaîne logicielle et des agents IA
+
+- [OWASP Top 10 for LLM Applications](https://genai.owasp.org/)
+  Le risque n°1 est l'injection de prompt : un contenu lu par l'IA qui lui donne de fausses instructions.
+- [GitHub — CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
+  Exiger la relecture d'une personne précise quand certains fichiers sont modifiés.
+- [GitHub — Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions)
+  Moindre privilège, actions tierces, pourquoi éviter `pull_request_target`.

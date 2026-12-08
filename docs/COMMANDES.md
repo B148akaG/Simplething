@@ -179,3 +179,5 @@ Détail de la commande `docker run` :
 > - `echo $?` doit être lancé **juste après** la commande à vérifier : chaque commande écrase `$?`.
 > - Avec le préfixe `!` dans Claude Code, chaque commande tourne dans un **nouveau shell** : `$?` ne reflète pas
 >   la commande d'avant. Mettre les deux sur une ligne : `commande ; echo $?` (`;` = « puis »).
+> - `gh pr checks 2 --watch` lancé **juste après** `git push` affiche l'**ancien** résultat : GitHub met quelques
+>   secondes à démarrer la nouvelle CI. Attendre 10-20 s, et vérifier que le numéro de run dans le lien a changé.
