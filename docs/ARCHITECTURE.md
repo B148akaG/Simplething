@@ -206,3 +206,32 @@ On empile plusieurs couches (**défense en profondeur**) :
    forks, caches de GitHub et robots ont pu le copier.
 3. Ajouter l'empreinte de la fuite dans `.gitleaksignore`, sinon la CI reste rouge pour toujours (elle scanne
    tout l'historique).
+
+## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
+
+Un **hook** Git est un script que Git lance tout seul à un moment donné. Le hook **pre-commit** tourne à chaque
+`git commit`, **avant** la création du commit : s'il échoue, le commit est refusé. Un secret est ainsi bloqué avant
+d'entrer dans l'historique et avant d'être publié.
+
+| Partie | Rôle |
+|--------|------|
+| `repo: https://github.com/gitleaks/gitleaks` | Où pre-commit télécharge le hook. |
+| `rev: v8.30.1` | Version épinglée, **la même que la CI** : mêmes règles partout. |
+| `id: gitleaks` | Le hook choisi parmi les 3 proposés : il compile gitleaks à la version `rev` (`gitleaks-docker` prendrait l'image « latest » non épinglée, `gitleaks-system` la version installée, inconnue). |
+
+Le hook lance `gitleaks git --pre-commit --staged` : il ne scanne que ce qui a été ajouté avec `git add`, donc
+très vite (quelques ms). L'historique complet reste le travail de la CI.
+
+**Pourquoi la CI reste obligatoire :** le fichier de config est versionné, mais le hook vit dans `.git/hooks/`, qui
+n'est jamais envoyé sur GitHub. Chaque développeur doit lancer `pre-commit install` lui-même, et peut contourner le
+hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
+
+**Pourquoi pre-commit est installé avec pipx et pas dans le venv du service :** il n'appartient à aucun service.
+Le venv d'un service, c'est la caisse à outils d'un chantier (versions épinglées dans `requirements-dev.txt`,
+reproduites en CI). pipx, c'est l'établi de l'atelier : des outils pour tout le repo, chacun dans son propre venv.
+Limite : la version de pre-commit n'est pas épinglée dans le repo (celle de gitleaks l'est, via `rev`).
+
+| Démo | Faux secret dans l'historique ? | Public ? | Nettoyage |
+|------|---------------------------------|----------|-----------|
+| CI (PR #3) | oui, pour toujours | oui | fermer la PR, supprimer les branches ; la PR fermée reste visible |
+| Hook pre-commit | **non** (commit refusé) | **non** | supprimer le fichier |

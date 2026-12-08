@@ -1,0 +1,16 @@
+# pre-commit (https://pre-commit.com): runs checks on YOUR machine at every "git commit",
+# BEFORE the commit is created. If a check fails, the commit is refused (SEC-5: stop a secret
+# before it ever enters the Git history, instead of detecting it after the push in CI).
+#
+# This file is versioned (shared with everyone), but the hook itself is NOT: each developer
+# must activate it once with "pre-commit install". That's why the CI scan stays mandatory.
+repos:
+  # Where to download the hook from: the official gitleaks repository.
+  - repo: https://github.com/gitleaks/gitleaks
+    # Pinned version (Git tag): the SAME as in CI (.github/workflows/ci.yml), so the rules are identical everywhere.
+    rev: v8.30.1
+    hooks:
+      # gitleaks repo offers 3 hooks; "gitleaks" builds it from source AT the "rev" version above.
+      # (gitleaks-docker uses an unpinned "latest" image; gitleaks-system uses whatever is installed.)
+      # It runs "gitleaks git --pre-commit --staged": only what is about to be committed is scanned.
+      - id: gitleaks

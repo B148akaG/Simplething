@@ -214,3 +214,45 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 > - Après `gh pr close --delete-branch`, `git branch -a` peut encore afficher `remotes/origin/demo/gitleaks` :
 >   c'est une **copie locale périmée**. `git fetch --prune` la supprime.
 > - Une PR fermée reste visible sur GitHub **avec ses commits**, même si la branche est supprimée.
+
+## Outils du repo : pipx et pre-commit
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `pipx install pre-commit` | Installe un **outil en ligne de commande** dans son propre venv dédié, et place un raccourci dans un dossier du `PATH` : utilisable partout, sans conflit de dépendances. |
+| `pre-commit --version` | Vérifie l'installation. |
+| `pre-commit validate-config` | Vérifie que `.pre-commit-config.yaml` est valide. Aucun message = valide. |
+| `pre-commit install` | Active le hook dans **ce** repo : écrit `.git/hooks/pre-commit`. À faire une fois par repo et par machine. |
+| `pre-commit run --all-files` | Lance les hooks à la main sur tous les fichiers, sans commit. La 1re fois, télécharge et compile les outils (cache dans `~/.cache/pre-commit/`). |
+| `git restore --staged fichier` | L'inverse de `git add` : retire le fichier de la zone « à committer », sans toucher à son contenu. |
+| `git log -1 --oneline` | Le dernier commit sur une ligne (hash court + titre). |
+| `echo $PATH \| tr ':' '\n'` | Affiche la liste des dossiers où le shell cherche les commandes, une par ligne. |
+| `which -a bandit` | Tous les `bandit` trouvables via le `PATH`, dans l'ordre (le premier gagne). |
+
+**pip ou pipx ?**
+
+| Commande | Où ça s'installe | Problème |
+|----------|------------------|----------|
+| `pip install X` | Python principal, partagé | conflits de dépendances entre outils ; souvent refusé (`externally-managed-environment`, PEP 668) |
+| `pip install --user X` | `~/.local/`, partagé | mêmes conflits |
+| `.venv/bin/pip install X` | venv d'un service | isolé, mais lié à un seul service et invisible sans le chemin complet |
+| `pipx install X` | un venv **dédié à X seul** + raccourci dans le `PATH` | isolé **et** utilisable partout |
+
+Règle : une **bibliothèque** dont le code a besoin → pip dans le venv du projet. Un **outil** pour soi ou pour tout le
+repo → pipx (ou `uv tool install`, équivalent plus récent). L'interpréteur Python reste partagé : s'il change,
+`pipx reinstall-all` reconstruit les outils.
+
+**Le `PATH` et les venvs :** le shell cherche une commande dans les dossiers du `PATH`, dans l'ordre, et prend la
+première trouvée. `/usr/local/py-utils/bin` (outils pipx de l'image Codespace) est dans le `PATH` ;
+`services/hello-service/.venv/bin` ne l'est pas, d'où `.venv/bin/bandit`. `source .venv/bin/activate` ajoute
+simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enlève.
+
+> ⚠️ Pièges rencontrés :
+> - L'image Codespace contient déjà `bandit`, `mypy`, `pytest`… (installés par pipx, version inconnue). Taper `bandit`
+>   lance **celui de l'image**, pas celui du venv (version épinglée, comme en CI). Toujours utiliser `.venv/bin/...`.
+> - Remplir un TODO en **décommentant** une ligne d'explication au lieu d'écrire la valeur après `id:` : la ligne
+>   devient du YAML invalide et `id:` reste vide.
+> - YAML : `v8.30.1` est lu comme du texte sans guillemets, mais `1.10` serait lu comme le nombre `1.1`.
+>   Dans le doute, mettre des guillemets.
+> - pipx, pre-commit et le hook n'existent que dans **ce** Codespace : dans un nouveau, refaire
+>   `pipx install pre-commit` puis `pre-commit install`.
