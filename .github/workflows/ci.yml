@@ -20,8 +20,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Checks that do not need any service's libraries run ONCE, from the repository root:
+  # "scan everything by default, exclude explicitly". A new service (auth, tasks...) is checked
+  # automatically, nobody has to remember to add it here.
+  repo-checks:
+    name: code checks (whole repo, ruff + Bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-tools.txt
+
+      # Only the checking tools (pinned versions), not the services' libraries.
+      - name: Install tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-tools.txt
+
+      # 1. Lint: likely bugs, import order, security rules.
+      #    For each file, ruff uses the closest pyproject.toml: each service keeps its own rules.
+      #    ruff skips what .gitignore lists (.venv/, caches...).
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      # 2. Formatting: --check fails if a file is not formatted, without modifying it.
+      #    From the root, "." now means the whole repository.
+      - name: Format (ruff format --check)
+        run: ruff format --check .
+
+      # 3. SAST (Static Application Security Testing): Bandit looks for dangerous code patterns
+      #    (hardcoded passwords, eval, insecure random, shell injection...), tests included.
+      #    -c pyproject.toml = root config: excluded folders + "assert" allowed in tests only.
+      - name: Security scan of the code (Bandit)
+        run: bandit -c pyproject.toml -r .
+
   hello-service:
-    name: hello-service (lint, types, tests)
+    name: hello-service (types, tests, dependencies)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -53,30 +97,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      # 4. Lint: likely bugs, import order, security rules (config in pyproject.toml).
-      - name: Lint (ruff check)
-        run: ruff check .
+      # (ruff and Bandit run from the repository root, in the "repo-checks" job above.)
 
-      # 5. Formatting: --check fails if a file is not formatted, without modifying it.
-      - name: Format (ruff format --check)
-        run: ruff format --check .
-
-      # 6. Type checking in strict mode.
+      # 4. Type checking in strict mode. Needs the service's libraries, so it stays here.
       - name: Type check (mypy)
         run: mypy .
 
-      # 7. Tests + coverage.
+      # 5. Tests + coverage.
       # --cov-fail-under=80 makes this step fail if test coverage drops below 80% (project rule).
       - name: Tests (pytest + coverage)
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
-      # 8. SAST (Static Application Security Testing): Bandit looks for dangerous code patterns
-      #    in our Python code (hardcoded passwords, eval, insecure random, shell injection...).
-      #    tests/ is NOT scanned: pytest relies on "assert", which Bandit flags (rule B101) although it's normal there.
-      - name: Security scan of the code (Bandit)
-        run: bandit -r app/
-
-      # 9. SCA (Software Composition Analysis, SEC-6): pip-audit compares every installed package
+      # 6. SCA (Software Composition Analysis, SEC-6): pip-audit compares every installed package
       #    (ours + their sub-dependencies) to a database of known vulnerabilities (CVE).
       #    With no arguments, it audits the current Python environment, i.e. what we just installed.
       - name: Dependency vulnerability scan (pip-audit)
