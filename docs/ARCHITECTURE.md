@@ -35,6 +35,12 @@ avec son propre code, ses dépendances, ses tests, son Dockerfile et (plus tard)
 
 ## Fichiers à la racine
 
+### `pyproject.toml` (racine) et `requirements-tools.txt`
+Le `pyproject.toml` racine n'est **pas** un projet Python (pas de section `[project]`) : il range la config des
+outils lancés sur **tout** le repo. Aujourd'hui : Bandit (`exclude_dirs = [".venv", ".git"]`, et la règle `assert`
+B101 ignorée **seulement** dans les fichiers de test, toutes les autres règles s'y appliquent).
+`requirements-tools.txt` liste ces outils avec leurs versions pour le job CI `repo-checks`.
+
 ### `.gitignore`
 Liste les fichiers que Git ne doit jamais suivre :
 - `.venv/` : les bibliothèques installées. Lourdes, et recréables avec `pip install`.
@@ -169,11 +175,33 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 
 | Étape | Famille | Ce qu'elle cherche |
 |-------|---------|--------------------|
-| **Bandit** | **SAST** (*Static Application Security Testing*) : on lit le code sans le lancer. | Des motifs dangereux dans **notre** code : mot de passe écrit en dur, `eval`, aléatoire non sûr pour la sécurité, injection de commande shell… On l'applique à `app/`, pas à `tests/` (les `assert` de pytest seraient signalés à tort). |
+| **Bandit** | **SAST** (*Static Application Security Testing*) : on lit le code sans le lancer. | Des motifs dangereux dans **notre** code : mot de passe écrit en dur, `eval`, aléatoire non sûr pour la sécurité, injection de commande shell… Lancé **depuis la racine** sur tout le repo, tests compris (job `repo-checks`, voir plus bas). |
 | **pip-audit** | **SCA** (*Software Composition Analysis*), SEC-6. | Des **vulnérabilités connues (CVE)** dans les bibliothèques installées, y compris les sous-dépendances qu'on n'a pas choisies (starlette, pydantic…). Il compare chaque paquet et sa version à une base publique de failles. |
 
 **Bandit fait doublon avec les règles `S` de ruff ?** En partie : ruff a réécrit la plupart des règles de Bandit.
 On garde Bandit car c'est l'outil de référence exigé par la spec, et il a quelques règles en plus.
+
+### Job `repo-checks` : ruff et Bandit depuis la racine
+
+Principe : **tout scanner par défaut, n'exclure explicitement que ce qui n'est pas notre code**. Un nouveau
+service (auth, tasks…) est vérifié automatiquement, sans risque d'oublier de l'ajouter à la CI.
+
+| Partie | Rôle |
+|--------|------|
+| `requirements-tools.txt` | Installe **seulement** ruff et Bandit (versions épinglées), pas les bibliothèques des services : job rapide. |
+| `ruff check .` / `ruff format --check .` | Pour chaque fichier, ruff prend le `pyproject.toml` **le plus proche** : chaque service garde ses règles. Il ignore ce que liste `.gitignore` (`.venv/`…). Il vérifie aussi les blocs de code Python dans les fichiers Markdown. |
+| `bandit -c pyproject.toml -r .` | Bandit ne lit **pas** `.gitignore` : la config racine exclut `.venv` (4 273 alertes venant des bibliothèques installées) et `.git`. |
+
+Le job `hello-service` ne garde que ce qui a besoin des bibliothèques du service : mypy, pytest, pip-audit.
+
+**Pourquoi ne pas scanner seulement les fichiers modifiés ?** Une nouvelle règle, une nouvelle version d'outil ou
+un changement de config peut révéler un problème dans un fichier **non modifié** ; un changement dans un fichier
+peut rendre dangereux le code d'un autre. Et le scan complet prend quelques secondes. Règle courante : scan
+complet en CI, retour rapide sur les fichiers modifiés en local (hook pre-commit). Mieux que « fichiers modifiés » :
+« seulement les **nouvelles** alertes » (check CodeQL de la PR, *baseline* Bandit).
+
+**Compromis connu :** les versions de ruff/Bandit sont écrites à deux endroits (`requirements-tools.txt` et
+`requirements-dev.txt` du service). Dependabot mettra les deux à jour ; à centraliser plus tard.
 
 ### Job `secrets-scan` : gitleaks (SEC-5)
 

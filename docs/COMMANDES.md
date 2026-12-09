@@ -294,3 +294,17 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 > - CodeQL : le langage des workflows s'appelle `actions`, pas `yaml` (CodeQL comprend le **sens** d'un workflow,
 >   pas le YAML en général). Un nom inconnu fait échouer l'étape `init`.
 > - Le « default setup » de CodeQL (Settings) et un workflow `codeql.yml` ne peuvent pas être actifs ensemble.
+
+## Vérifier tout le repo depuis la racine (ruff + Bandit)
+
+| Commande (depuis `/workspaces/Simplething`) | Ce qu'elle fait |
+|----------|-----------------|
+| `services/hello-service/.venv/bin/ruff check .` | Lint de tout le repo ; chaque fichier utilise le `pyproject.toml` le plus proche. |
+| `services/hello-service/.venv/bin/ruff format --check .` | Vérifie le formatage de tout le repo sans rien modifier (y compris les blocs Python des `.md`). |
+| `services/hello-service/.venv/bin/bandit -c pyproject.toml -r .` | Bandit sur tout le repo avec la config racine (`-c` = fichier de config, `-r` = récursif). |
+| `ruff format --check . -v` | `-v` (*verbose*) : affiche le détail, par exemple la liste des fichiers vérifiés. |
+
+> ⚠️ Pièges rencontrés :
+> - TOML : un texte doit être **entre guillemets** : `[".venv", ".git"]`, pas `[.venv, .git]` (fichier invalide).
+> - Bandit ne lit pas `.gitignore` : sans `exclude_dirs`, il scanne `.venv/` (4 273 alertes qui ne sont pas à nous).
+> - N'exclure que ce qui n'est **pas notre code** : exclure `.github` ou `docs` cacherait un futur script Python placé là.
