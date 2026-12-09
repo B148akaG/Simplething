@@ -1,0 +1,71 @@
+# CodeQL: GitHub's static analysis (SAST), deeper than Bandit.
+# It turns the code into a database, then runs "queries" that follow how data FLOWS through it
+# (e.g. "does user input reach a SQL query or a shell command without being cleaned?").
+# Results go to the repository's Security tab (Code scanning) and show up as annotations on PRs.
+# Separate file from ci.yml: it needs an extra permission and its own schedule.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  # Also once a week (Monday 04:27 UTC): GitHub adds new queries over time,
+  # so code that has not changed can still reveal new problems.
+  # Odd minute on purpose: on the hour, GitHub's runners are crowded.
+  schedule:
+    - cron: "27 4 * * 1"
+
+# Least privilege by default for every job: read the code only.
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    # ${{ matrix.language }} is replaced by each value of the list below: one job per language.
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Permissions for THIS job only (they replace the default above, so we repeat contents: read).
+    permissions:
+      contents: read
+      # Upload results to the Security tab (Code scanning). Given to this job only.
+      security-events: write
+
+    strategy:
+      # If one language fails, still finish the others (we want every result).
+      fail-fast: false
+      matrix:
+        # python  = our application code.
+        # actions = our GitHub Actions workflows (.github/workflows/), e.g. command injection
+        #           through a PR title used in a "run:" step (supply-chain attacks).
+        language: [python, actions]
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # 1. Prepare CodeQL for this language.
+      #    build-mode: none = no need to compile (Python and workflows are read as they are).
+      #    queries: security-extended = the default security queries + more of them
+      #    (a few more false positives, but more problems found: fine for a learning project).
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      # 2. Build the database, run the queries, upload results to the Security tab.
+      #    category = tells results of each language apart in the Security tab.
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
