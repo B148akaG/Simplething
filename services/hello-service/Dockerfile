@@ -18,7 +18,11 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
 # Install runtime dependencies only (never requirements-dev.txt: no test tools in production).
 # Copied before the code so this slow step stays cached when only the code changes.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Then remove pip itself: it is only needed to install, not to run the app (SEC-7).
+# Fewer tools in the image = fewer vulnerabilities to patch and fewer tools for an attacker.
+# (Trivy flagged pip's bundled copy of setuptools 70.3.0, CVE-2025-47273.)
+# "&&" runs the uninstall only if the install succeeded; -y answers "yes" (nobody can type in a build).
+RUN pip install --no-cache-dir -r requirements.txt && pip uninstall pip -y
 
 # Copy the application code (tests are not needed in the image).
 # Files stay owned by root: appuser can read the code but not modify it.

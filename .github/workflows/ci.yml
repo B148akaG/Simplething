@@ -82,6 +82,58 @@ jobs:
       - name: Dependency vulnerability scan (pip-audit)
         run: pip-audit
 
+  # Separate job: scans the Docker image we would ship (SEC-7), i.e. the finished product,
+  # including what comes from the base image (Debian packages, Python, pip...).
+  # pip-audit only sees the CI machine's Python packages; Trivy sees what goes to production.
+  image-scan:
+    name: image scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # 1. Build the image exactly like in production, from the service's Dockerfile.
+      - name: Build the image
+        run: docker build -t hello-service:ci services/hello-service
+
+      # 2. Export the image to a file (.tar archive) that Trivy can read.
+      #    Alternative would be to give Trivy access to the Docker socket (/var/run/docker.sock),
+      #    but that socket = full control of Docker on the machine: we avoid it (least privilege).
+      - name: Export the image to a file
+        run: docker save hello-service:ci -o image.tar
+
+      # 3. Blocking scan: the job is RED if Trivy finds a HIGH or CRITICAL vulnerability
+      #    that HAS a fix (a newer version exists): we can and must act on those.
+      #    Same approach as gitleaks: official Docker image pinned to a version.
+      #    -v mounts the current folder (with image.tar) inside the container at /scan.
+      - name: Scan image (Trivy, blocking on fixable HIGH/CRITICAL)
+        # --input           = scan an image saved as a file
+        # --ignore-unfixed  = skip vulnerabilities with no fix yet (they are listed in step 4 instead)
+        # --severity        = only these levels count
+        # --exit-code 1     = return 1 (red) if something is found, 0 (green) otherwise
+        run: docker run --rm -v "$PWD:/scan" aquasec/trivy:0.77.0 image
+          --input /scan/image.tar --ignore-unfixed --no-progress --severity HIGH,CRITICAL --exit-code 1
+
+      # 4. Information scan: HIGH/CRITICAL vulnerabilities, WITH OR WITHOUT a fix
+      #    (MEDIUM/LOW left out on purpose: too much noise for now).
+      #    Never blocks: if Trivy finds something (exit code 1), we print a yellow warning
+      #    (::warning:: = GitHub annotation shown on the run page, no need to open the logs)
+      #    instead of failing. A human then assesses unfixed risks
+      #    (remove the package? not exploitable here? other mitigation?).
+      #    if: always() = run this step even if step 3 failed, so we always see the full picture.
+      #    "run: |" keeps line breaks: needed for a multi-line shell script (if/then/fi).
+      - name: Full vulnerability report (Trivy, informational)
+        if: always()
+        run: |
+          if ! docker run --rm -v "$PWD:/scan" aquasec/trivy:0.77.0 image \
+              --input /scan/image.tar --no-progress --severity HIGH,CRITICAL --exit-code 1; then
+            echo "::warning title=Trivy::Vulnérabilités non bloquantes trouvées dans l'image (sans correctif)"
+          fi
+
   # Separate job: it scans the WHOLE repository (not one service), and runs in parallel with the job above.
   secrets-scan:
     name: secrets scan (gitleaks)
