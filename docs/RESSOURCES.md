@@ -73,6 +73,21 @@ Un sujet par section ; on en ajoute au fur et à mesure.
 - [OWASP Top 10 — A06 Vulnerable and Outdated Components](https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/)
   Pourquoi scanner ses dépendances est l'une des 10 priorités de sécurité web.
 
+## Scanner les images Docker et gérer les vulnérabilités (SEC-7)
+
+- [Trivy — documentation](https://trivy.dev/)
+  Options de scan d'image (`--severity`, `--ignore-unfixed`, `--exit-code`), fichier `.trivyignore`, formats de sortie.
+- [GitHub Actions — commandes de workflow (`::warning::`, `::error::`)](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
+  Afficher des avertissements et des erreurs sur la page du run sans faire échouer l'étape.
+- [OpenVEX](https://github.com/openvex/spec)
+  Format standard pour écrire « cette CVE ne nous concerne pas, et voici pourquoi » (faux positifs documentés).
+- [CISA — Minimum Requirements for VEX](https://www.cisa.gov/resources-tools/resources/minimum-requirements-vulnerability-exploitability-exchange-vex)
+  Les statuts officiels : *not affected*, *affected*, *fixed*, *under investigation*.
+- [Docker — Multi-stage builds](https://docs.docker.com/build/building/multi-stage/)
+  Construire dans une image « atelier » et ne copier que le résultat dans l'image finale.
+- [Distroless (Google)](https://github.com/GoogleContainerTools/distroless)
+  Images sans shell ni gestionnaire de paquets : rien d'utilisable pour un attaquant.
+
 ## Gestion des secrets (SEC-5)
 
 - [gitleaks (GitHub)](https://github.com/gitleaks/gitleaks)

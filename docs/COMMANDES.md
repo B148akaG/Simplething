@@ -256,3 +256,24 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 >   Dans le doute, mettre des guillemets.
 > - pipx, pre-commit et le hook n'existent que dans **ce** Codespace : dans un nouveau, refaire
 >   `pipx install pre-commit` puis `pre-commit install`.
+
+## Images Docker : Trivy (SEC-7)
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `docker build -t hello-service:latest services/hello-service` | Reconstruit l'image après une modification du Dockerfile. |
+| `docker run --rm --entrypoint sh hello-service:latest -c 'command -v pip \|\| echo "pip absent"'` | Lance une commande dans un conteneur jetable de l'image (`--entrypoint sh` remplace le démarrage de l'app par un shell). Ici : vérifier que pip a disparu. |
+| `docker save hello-service:latest -o /tmp/image.tar` | Exporte l'image dans un fichier `.tar` (pour que Trivy la lise sans accès au socket Docker). |
+| `docker run --rm -v /tmp:/scan aquasec/trivy:0.77.0 image --input /scan/image.tar --ignore-unfixed --no-progress --severity HIGH,CRITICAL --exit-code 1` | Scan de l'image, comme en CI. `--severity` = niveaux pris en compte ; `--ignore-unfixed` = ignore les failles sans correctif ; `--exit-code 1` = renvoie 1 (rouge) si quelque chose est trouvé. |
+| `echo $?` | Affiche le code de sortie de la commande précédente (`0` = succès). |
+| `echo "::warning title=Titre::Message"` | Dans un `run:` de GitHub Actions : crée un **avertissement jaune** sur la page du run, sans faire échouer l'étape. |
+| `if ! commande; then ...; fi` | Bash : « si la commande **échoue**, alors… ». Sert à transformer un échec en avertissement. |
+
+> ⚠️ Pièges rencontrés :
+> - `pip uninstall -y` sans nom de paquet échoue (« You must give at least one requirement ») et casse le build.
+>   Il faut `pip uninstall -y pip`.
+> - YAML : sans `|`, les lignes d'un `run:` sont **collées en une seule** avec des espaces. Pour un script de
+>   plusieurs lignes (`if/then/fi`), `fi` se retrouve collé au `echo` sans `;` et bash répond
+>   `syntax error: unexpected end of file`. Utiliser `run: |`, qui garde les retours à la ligne.
+>   (`>-` colle aussi les lignes : bien pour une longue commande, pas pour un script.)
+> - Dans un tableau Markdown, `|` doit s'écrire `\|`.

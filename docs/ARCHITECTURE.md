@@ -124,7 +124,7 @@ notre code, et qui tourne de la même façon partout (Codespace, CI, serveur).
 | `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1` | Pas de fichiers `.pyc` inutiles, et logs affichés immédiatement. |
 | `WORKDIR /app` | Dossier de travail dans le conteneur. |
 | `RUN useradd ... appuser` | Crée un utilisateur sans droits, sans mot de passe ni shell. Placé tôt : cette étape ne change jamais, elle reste donc toujours en cache. |
-| `COPY requirements.txt .` puis `RUN pip install ...` | Installe **seulement** les dépendances d'exécution (pas les outils de test). `--no-cache-dir` évite de garder les téléchargements dans l'image. |
+| `COPY requirements.txt .` puis `RUN pip install ... && pip uninstall pip -y` | Installe **seulement** les dépendances d'exécution (pas les outils de test). `--no-cache-dir` évite de garder les téléchargements dans l'image. Puis **supprime pip** : il ne sert qu'à installer, pas à faire tourner l'app (voir job Trivy plus bas). |
 | `COPY app/ ./app/` | Copie le code, sans les tests, dans `/app/app/` (la destination est relative au `WORKDIR`). Les fichiers appartiennent à root : `appuser` peut les lire mais pas les modifier. |
 | `USER appuser` | À partir d'ici, tout tourne avec cet utilisateur, pas en root (règle du projet). Doit venir **après** `pip install`, qui a besoin des droits root. |
 | `EXPOSE 8000` | Documente le port d'écoute. |
@@ -206,6 +206,41 @@ On empile plusieurs couches (**défense en profondeur**) :
    forks, caches de GitHub et robots ont pu le copier.
 3. Ajouter l'empreinte de la fuite dans `.gitleaksignore`, sinon la CI reste rouge pour toujours (elle scanne
    tout l'historique).
+
+### Job `image-scan` : Trivy (SEC-7)
+
+Un **troisième job**, en parallèle des deux autres : il scanne **l'image Docker qu'on livrerait**, c'est-à-dire le
+produit fini, y compris ce qui vient de l'image de base (paquets Debian, Python, pip…).
+
+| Étape | Rôle |
+|-------|------|
+| `docker build -t hello-service:ci services/hello-service` | Construit l'image comme en production. |
+| `docker save hello-service:ci -o image.tar` | Exporte l'image dans un fichier. Trivy lit ce fichier : on ne lui donne **pas** le socket Docker (`/var/run/docker.sock`), qui donne le contrôle total de Docker sur la machine (moindre privilège). |
+| Scan bloquant : `--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` | Job **rouge** si une faille grave **qui a un correctif** est trouvée : on peut et on doit agir. |
+| Rapport d'information : `if: always()` + `::warning::` | Les failles HIGH/CRITICAL **avec ou sans** correctif. Ne bloque jamais : si Trivy trouve quelque chose, la commande affiche un **avertissement jaune** (annotation GitHub) visible sur la page du run sans ouvrir les logs. Les MEDIUM/LOW sont laissées de côté (trop de bruit pour l'instant). |
+
+**Qui regarde quoi ?**
+
+| Outil | Ce qu'il analyse | Part en prod ? |
+|-------|------------------|----------------|
+| Bandit | notre code source (`app/`) | oui, ce code est copié dans l'image |
+| pip-audit | les paquets Python **de la machine de CI** | en partie (FastAPI oui, pytest non) ; ne voit **pas** le pip de l'image de base |
+| Trivy | l'**image finale** | oui, c'est l'objet livré |
+
+**Le premier scan a trouvé quoi ?** `setuptools 70.3.0`, CVE-2025-47273 (HIGH). setuptools n'était pas installé :
+pip **embarque** un petit morceau de setuptools (`pkg_resources`) et le déclare dans sa liste interne
+(`pip/_vendor/vendor.txt`). Trivy a lu ce numéro de version. Le module vulnérable (`PackageIndex`) n'était même
+pas présent : c'est un **faux positif**. Un scanner raisonne sur des **numéros de version**, pas sur le code réel.
+Plutôt que de faire taire l'alerte, on a **supprimé pip de l'image** : plus d'alerte, et un outil de moins pour un
+attaquant.
+
+**Et les failles sans correctif ?** Le risque existe quand même. Moyens de le réduire, du plus sûr au plus fragile :
+supprimer le composant ; vérifier s'il est exploitable chez nous (et le documenter, « VEX ») ; limiter les dégâts
+(non-root, système de fichiers en lecture seule…) ; filtrer les entrées dans notre code en attendant le correctif.
+
+**Pas encore fait (prévu plus tard) :** retirer les autres outils inutiles en prod (`apt`, `bash`, la copie de pip
+dans `ensurepip`…) via un build *multi-stage* ou une image *distroless* ; régler facilement les niveaux d'alerte,
+ignorer temporairement les risques en cours de traitement, centraliser ces réglages entre projets.
 
 ## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
 
