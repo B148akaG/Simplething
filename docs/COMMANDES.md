@@ -277,3 +277,20 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 >   `syntax error: unexpected end of file`. Utiliser `run: |`, qui garde les retours à la ligne.
 >   (`>-` colle aussi les lignes : bien pour une longue commande, pas pour un script.)
 > - Dans un tableau Markdown, `|` doit s'écrire `\|`.
+
+## Workflows GitHub Actions : comment GitHub les lit (CodeQL)
+
+| Notion | Explication |
+|--------|-------------|
+| Plusieurs fichiers dans `.github/workflows/` | À chaque événement (push, PR, `schedule`…), GitHub lit **tous** les fichiers et lance ceux dont le `on:` correspond. Chaque workflow = un *run* séparé dans l'onglet *Actions* et sur la PR. |
+| Ordre d'exécution | Les **jobs** tournent **en parallèle** (sauf `needs:`). Les **steps** d'un job tournent **dans l'ordre** (c'est une liste, avec des `-`). |
+| Le YAML n'est pas lu « ligne par ligne » | C'est une **description** : GitHub lit tout le fichier avant d'agir. Une clé peut donc utiliser une valeur écrite plus bas (`name: CodeQL (${{ matrix.language }})` au-dessus de `matrix:`). |
+| `${{ ... }}` | Une **expression** que GitHub remplace avant de lancer le job (ex. `${{ matrix.language }}` → `python`). Dans un commentaire (`# ...`), elle est ignorée, même si l'éditeur la colore. |
+| `strategy: matrix:` | Lance le même job une fois par valeur de la liste. |
+| `permissions:` au niveau d'un job | **Remplace** celles du haut du fichier pour ce job : il faut redonner `contents: read`. |
+| `cron: "27 4 * * 1"` | minute, heure, jour du mois, mois, jour de la semaine (1 = lundi), en heure UTC. |
+
+> ⚠️ Pièges rencontrés :
+> - CodeQL : le langage des workflows s'appelle `actions`, pas `yaml` (CodeQL comprend le **sens** d'un workflow,
+>   pas le YAML en général). Un nom inconnu fait échouer l'étape `init`.
+> - Le « default setup » de CodeQL (Settings) et un workflow `codeql.yml` ne peuvent pas être actifs ensemble.

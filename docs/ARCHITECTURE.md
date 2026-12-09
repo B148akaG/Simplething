@@ -242,6 +242,29 @@ supprimer le composant ; vérifier s'il est exploitable chez nous (et le documen
 dans `ensurepip`…) via un build *multi-stage* ou une image *distroless* ; régler facilement les niveaux d'alerte,
 ignorer temporairement les risques en cours de traitement, centraliser ces réglages entre projets.
 
+## CodeQL : `.github/workflows/codeql.yml`
+
+**CodeQL** est l'outil d'analyse statique (SAST) de GitHub. Bandit cherche des **motifs** ligne par ligne ; CodeQL
+transforme le code en **base de données** puis suit le **chemin des données** (« l'entrée de l'utilisateur
+arrive-t-elle jusqu'à une requête SQL ou une commande shell sans être nettoyée ? »).
+
+| Partie | Rôle |
+|--------|------|
+| Fichier séparé de `ci.yml` | Il a besoin d'une permission en plus et de son propre calendrier. GitHub lit **tous** les fichiers de `.github/workflows/` : chaque workflow concerné par l'événement devient un *run* séparé. |
+| `on: schedule: cron: "27 4 * * 1"` | En plus des PR et des push sur `main` : chaque lundi à 04:27 UTC, car GitHub ajoute de nouvelles règles de détection. Minute « bizarre » exprès : les heures pile sont encombrées. |
+| `permissions:` du job : `security-events: write` | Autorise **ce job seulement** à envoyer ses résultats dans l'onglet *Security → Code scanning*. Le reste du workflow garde `contents: read` (moindre privilège). |
+| `strategy: matrix: language: [python, actions]` | Une **matrice** : le même job est lancé une fois par valeur, en parallèle. `${{ matrix.language }}` est remplacé par la valeur dans chaque job. `actions` = analyse de nos workflows eux-mêmes (ex. injection de commande via le titre d'une PR). |
+| `codeql-action/init` : `build-mode: none`, `queries: security-extended` | Pas de compilation (Python et workflows sont lus tels quels). `security-extended` = règles de sécurité par défaut + d'autres (un peu plus de faux positifs, plus de problèmes trouvés). |
+| `codeql-action/analyze` : `category` | Construit la base, lance les règles, envoie les résultats ; `category` sépare les résultats de chaque langage. |
+
+**CodeQL ne rend pas la CI rouge** : il crée des **alertes** dans l'onglet Security et des annotations sur la PR.
+Pour bloquer une PR à cause d'une alerte, il faut une règle de protection de branche (prévu au morceau 4).
+
+**Pourquoi un workflow écrit à la main plutôt que le « default setup » (un clic dans Settings) ?** Le default setup
+marche très bien et ne demande aucun entretien. Notre fichier, lui, met la configuration **dans le repo** : chaque
+changement passe par un commit et une PR, se relit, pourra être protégé par CODEOWNERS et réutilisé dans d'autres
+projets (« configuration en tant que code »). Les deux **ne peuvent pas** être actifs en même temps.
+
 ## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
 
 Un **hook** Git est un script que Git lance tout seul à un moment donné. Le hook **pre-commit** tourne à chaque

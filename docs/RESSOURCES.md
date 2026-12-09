@@ -73,6 +73,18 @@ Un sujet par section ; on en ajoute au fur et à mesure.
 - [OWASP Top 10 — A06 Vulnerable and Outdated Components](https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/)
   Pourquoi scanner ses dépendances est l'une des 10 priorités de sécurité web.
 
+## Analyse de code avancée : CodeQL
+
+- [CodeQL — documentation](https://codeql.github.com/docs/)
+  Comment le code devient une base de données, et le langage de requêtes pour écrire ses propres règles.
+- [GitHub — About code scanning with CodeQL](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning-with-codeql)
+  Default setup vs advanced setup (workflow écrit à la main), et où voir les alertes.
+- [CodeQL — query suites (`security-extended`…)](https://docs.github.com/en/code-security/code-scanning/managing-your-code-scanning-configuration/codeql-query-suites)
+  Ce que contient chaque suite de règles.
+- [GitHub Security Lab — Keeping your GitHub Actions and workflows secure](https://securitylab.github.com/resources/github-actions-untrusted-input/)
+  L'injection via le titre d'une PR ou un nom de branche : ce que CodeQL `actions` détecte.
+- [GitHub Actions — expressions et contextes (`${{ }}`, `matrix`)](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions)
+
 ## Scanner les images Docker et gérer les vulnérabilités (SEC-7)
 
 - [Trivy — documentation](https://trivy.dev/)
