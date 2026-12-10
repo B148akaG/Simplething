@@ -2,7 +2,9 @@
 # Each line is a step; Docker caches steps, so the ones that change least come first.
 
 # Base image: official Python, "slim" variant (fewer system packages = fewer vulnerabilities).
-FROM python:3.14-slim
+# Pinned by digest: exact same content at every build, even if the 3.14-slim tag moves.
+# Dependabot proposes the new digest when the image is updated (security fixes included).
+FROM python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
 
 # Don't write .pyc files, and print logs immediately (no buffering).
 ENV PYTHONDONTWRITEBYTECODE=1 \
