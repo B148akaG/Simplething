@@ -9,6 +9,12 @@ on:
   push:
     branches:
       - main
+  # Also every day, even if nobody changes the code: a vulnerability can be discovered tomorrow
+  # in a package we already use (Trivy and pip-audit download fresh vulnerability lists each run).
+  # GitHub only runs schedules from main: this starts working once the PR is merged.
+  # The 5 fields of a cron: minute hour day-of-month month day-of-week ("*" = every). Time is in UTC.
+  schedule:
+    - cron: "33 2 * * *"
 
 # Least privilege (sécurité) : le jeton GitHub du workflow peut seulement LIRE le code.
 permissions:
