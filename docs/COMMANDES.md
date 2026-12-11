@@ -308,3 +308,46 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 > - TOML : un texte doit être **entre guillemets** : `[".venv", ".git"]`, pas `[.venv, .git]` (fichier invalide).
 > - Bandit ne lit pas `.gitignore` : sans `exclude_dirs`, il scanne `.venv/` (4 273 alertes qui ne sont pas à nous).
 > - N'exclure que ce qui n'est **pas notre code** : exclure `.github` ou `docs` cacherait un futur script Python placé là.
+
+## Verrouiller les dépendances : pip-compile et empreintes (SEC-6)
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `pipx install pip-tools` | Installe `pip-compile` (à refaire dans un nouveau Codespace). |
+| `pip-compile --generate-hashes --strip-extras requirements.in` | Génère `requirements.txt` : toutes les dépendances, avec versions et empreintes. Depuis `services/hello-service/`. |
+| `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in` | Pareil pour les outils de développement. À lancer **après** la commande précédente, car il reprend les versions de `requirements.txt`. |
+| `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in` | Pareil pour les outils de tout le repo. Depuis la **racine**. |
+| `services/hello-service/.venv/bin/python -m pip install --require-hashes -r services/hello-service/requirements-dev.txt` | Aligne le venv local sur les versions verrouillées. Depuis la racine. |
+| `code -g fichier:16` | Ouvre un fichier dans l'éditeur, à la ligne 16. |
+
+Les options :
+- `--generate-hashes` : écrit les empreintes SHA-256.
+- `--strip-extras` : retire les options entre crochets des noms de paquets (`paquet[option]` devient `paquet`).
+- `--allow-unsafe` : verrouille aussi `pip` et `setuptools`, que pip-compile laisse de côté par défaut.
+- `--require-hashes` : pip refuse tout paquet sans empreinte, ou dont l'empreinte ne correspond pas.
+
+**Ajouter ou changer une dépendance :** modifier le `.in`, relancer `pip-compile`, puis committer le `.in` **et** le `.txt`.
+
+**Entretenir le venv :** pip remplace l'ancienne version d'un paquet par la nouvelle, mais ne supprime pas les paquets
+absents du fichier. Pas de ménage régulier à faire : le venv est jetable, on peut le supprimer et le recréer s'il est
+cassé, si on change de version de Python, ou si un test passe en local mais échoue en CI.
+
+### Démo : une fausse empreinte
+
+1. Copier les lignes de `h11` de `requirements.txt` dans un fichier `h11-test.txt`, **hors du projet**.
+2. Changer un caractère dans chaque empreinte.
+3. Lancer `pip download --no-deps --no-cache-dir --require-hashes -d <dossier> -r <dossier>/h11-test.txt`
+   (`download` télécharge sans installer, `--no-deps` ignore les sous-dépendances, `--no-cache-dir` force un vrai
+   téléchargement, `-d` choisit le dossier d'arrivée).
+
+Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'empreinte du fichier, fausse) et `Got`
+(celle que pip a calculée).
+
+> ⚠️ Pièges rencontrés :
+> - Avec `!` dans Claude Code, `cd` vers un dossier **hors du projet** est annulé (`Shell cwd was reset`) : utiliser
+>   des chemins complets.
+> - `[WARNING] Unstaged files detected` au commit : normal. pre-commit met de côté les modifications non préparées
+>   pendant son analyse, puis les remet (`Restored changes`).
+> - `A new release of pip is available` juste après une mise à jour de pip : le message vient de l'**ancien** pip, qui
+>   tournait encore.
+> - `dependency-review` rouge avec `Forbidden` : le graphe de dépendances est désactivé dans les réglages GitHub.

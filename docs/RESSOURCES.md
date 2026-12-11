@@ -73,6 +73,45 @@ Un sujet par section ; on en ajoute au fur et à mesure.
 - [OWASP Top 10 — A06 Vulnerable and Outdated Components](https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/)
   Pourquoi scanner ses dépendances est l'une des 10 priorités de sécurité web.
 
+## Verrouiller et surveiller ses dépendances (SEC-6)
+
+- [pip-tools — documentation](https://pip-tools.pypa.io/en/stable/)
+  `pip-compile` : passer d'une liste courte (`.in`) à un fichier verrouillé (`.txt`).
+- [pip — Secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/)
+  Comment marche `--require-hashes`, par l'équipe de pip.
+- [PyPI — Attestations](https://docs.pypi.org/attestations/)
+  La preuve signée qu'un paquet vient bien du dépôt de son auteur : ce qu'une empreinte seule ne dit pas.
+- [Dependabot — toutes les options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+  `cooldown`, `groups`, `directories`…
+- [GitHub — Le graphe de dépendances](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph)
+  et [la revue des dépendances](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
+- [dependency-review-action (GitHub)](https://github.com/actions/dependency-review-action)
+  Les réglages possibles : gravité, licences, paquets interdits.
+- [Choose a License — comparer les licences](https://choosealicense.com/licenses/)
+  Ce que chaque licence permet, interdit et exige, en un coup d'œil. Le meilleur point de départ.
+- [SPDX — liste officielle des licences](https://spdx.org/licenses/)
+  Les identifiants (`MIT`, `Python-2.0.1`…) utilisés dans `allow-licenses`.
+
+## Lancer la CI à heure fixe (cron)
+
+- [crontab.guru](https://crontab.guru/)
+  Traduit un cron (`33 2 * * *`) en phrase : pratique pour vérifier.
+- [GitHub Actions — les événements déclencheurs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+  Voir `schedule` : heure UTC, branche par défaut seulement, retards possibles.
+
+## Observabilité : OpenTelemetry (phase 5)
+
+- [Qu'est-ce qu'OpenTelemetry ?](https://opentelemetry.io/docs/what-is-opentelemetry/)
+  Par où commencer : ce que c'est, et ce que ce n'est pas (il ne stocke et n'affiche rien).
+- [Les traces](https://opentelemetry.io/docs/concepts/signals/traces/)
+  Suivre une requête de service en service.
+- [Premiers pas en Python](https://opentelemetry.io/docs/languages/python/getting-started/)
+- Les outils pour voir les données : [Jaeger](https://www.jaegertracing.io/) (traces),
+  [Prometheus](https://prometheus.io/docs/introduction/overview/) (métriques),
+  [Grafana](https://grafana.com/docs/grafana/latest/introduction/) (tableaux de bord)
+- [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+  Quoi journaliser, et surtout quoi ne **jamais** journaliser (mots de passe, jetons).
+
 ## Analyse de code avancée : CodeQL
 
 - [CodeQL — documentation](https://codeql.github.com/docs/)
