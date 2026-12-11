@@ -24,7 +24,7 @@ COPY requirements.txt .
 # Fewer tools in the image = fewer vulnerabilities to patch and fewer tools for an attacker.
 # (Trivy flagged pip's bundled copy of setuptools 70.3.0, CVE-2025-47273.)
 # "&&" runs the uninstall only if the install succeeded; -y answers "yes" (nobody can type in a build).
-RUN pip install --no-cache-dir -r requirements.txt && pip uninstall pip -y
+RUN pip install --require-hashes --no-cache-dir -r requirements.txt && pip uninstall pip -y
 
 # Copy the application code (tests are not needed in the image).
 # Files stay owned by root: appuser can read the code but not modify it.

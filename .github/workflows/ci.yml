@@ -45,7 +45,7 @@ jobs:
       - name: Install tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-tools.txt
+          pip install --require-hashes -r requirements-tools.txt
 
       # 1. Lint: likely bugs, import order, security rules.
       #    For each file, ruff uses the closest pyproject.toml: each service keeps its own rules.
@@ -95,7 +95,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+          pip install --require-hashes -r requirements-dev.txt
 
       # (ruff and Bandit run from the repository root, in the "repo-checks" job above.)
 
