@@ -291,8 +291,12 @@ Il compare les dépendances de la PR à celles de `main`, grâce au **graphe de 
 **Premier blocage :** `typing-extensions`, licence `Python-2.0.1`. C'est la licence historique de Python, qui empile
 celles de CWI, CNRI, BeOpen et de la Python Software Foundation. Elle est peu contraignante : on l'a autorisée.
 
-**Problème ouvert (2026-12-11) :** le job ne liste ni `requirements-dev.txt` ni `ci.yml`, cause inconnue. pip-audit
-couvre quand même les failles des outils de développement. À revérifier avant la fusion.
+**Limite :** d'après GitHub, les alertes de failles ne couvrent pas les actions figées par SHA (les nôtres). On garde
+les SHA : ils empêchent de remplacer le code d'une action à notre insu, et Dependabot propose les nouvelles versions.
+
+**Problème ouvert (2026-12-11) :** le job ne liste ni `requirements-dev.txt` ni `ci.yml`. L'oubli vient des données
+renvoyées par GitHub, cause inconnue. Risque faible : pip-audit couvre les failles des outils de développement. Après
+la fusion, regarder *Insights → Dependency graph* pour savoir si ces fichiers sont vus sur `main`.
 
 ### Job `image-scan` : Trivy (SEC-7)
 

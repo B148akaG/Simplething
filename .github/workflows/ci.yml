@@ -122,7 +122,8 @@ jobs:
 
   # Separate job: reviews only what the Pull Request CHANGES in our dependencies
   # (Python packages and GitHub Actions), by comparing it with main.
-  # pip-audit checks the Python packages installed; this job adds licenses and GitHub Actions.
+  # pip-audit already checks the installed Python packages; this job adds the license check.
+  # Limit: GitHub's vulnerability alerts do not cover actions pinned by SHA (ours are).
   dependency-review:
     name: dependency review (vulnerabilities, licenses)
     # Only on Pull Requests: a push to main or the daily run has nothing to compare with.
