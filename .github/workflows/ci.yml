@@ -120,6 +120,31 @@ jobs:
       - name: Dependency vulnerability scan (pip-audit)
         run: pip-audit
 
+  # Separate job: reviews only what the Pull Request CHANGES in our dependencies
+  # (Python packages and GitHub Actions), by comparing it with main.
+  # pip-audit checks the Python packages installed; this job adds licenses and GitHub Actions.
+  dependency-review:
+    name: dependency review (vulnerabilities, licenses)
+    # Only on Pull Requests: a push to main or the daily run has nothing to compare with.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # No checkout needed: the action asks GitHub's dependency graph for the differences.
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # Severity that blocks the PR (low, moderate, high or critical):
+          # the chosen level AND the more serious ones.
+          fail-on-severity: moderate
+          # Check every kind of dependency. The default is runtime only, but a compromised
+          # development tool can also do harm: it runs on our machines and in the CI.
+          fail-on-scopes: runtime, development, unknown
+          # Allowed licenses: any other known license blocks the PR, a human then decides.
+          # (An unknown license only shows a warning.)
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, PSF-2.0
+
   # Separate job: scans the Docker image we would ship (SEC-7), i.e. the finished product,
   # including what comes from the base image (Debian packages, Python, pip...).
   # pip-audit only sees the CI machine's Python packages; Trivy sees what goes to production.
