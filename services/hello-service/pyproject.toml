@@ -1,0 +1,36 @@
+# Configuration of the tools used on this service (one file for all of them).
+[project]
+name = "hello-service"
+version = "0.1.0"
+requires-python = ">=3.14"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", # errors
+    "I",      # import order
+    "B",      # likely bugs
+    "S",      # security (Bandit rules)
+    "UP",     # modern syntax
+    "FAST",   # FastAPI best practices
+    "PT",     # pytest style
+    "N",      # naming conventions (PEP 8)
+    "SIM",    # simpler code
+    "C4",     # clearer list/dict comprehensions
+    "RUF",    # ruff-specific pitfalls
+]
+
+[tool.ruff.lint.per-file-ignores]
+# "assert" is how pytest checks results, so the S101 security rule doesn't apply to tests.
+"tests/*" = ["S101"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true

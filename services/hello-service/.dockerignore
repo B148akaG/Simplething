@@ -1,0 +1,13 @@
+# Files Docker must never send into the image build (like .gitignore, but for Docker).
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+# Secrets (SEC-5)
+*.env
+.env.*
