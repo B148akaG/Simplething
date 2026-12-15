@@ -10,13 +10,12 @@ Simplething is a **learning project**: a small task-manager REST API (API only, 
 
 Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
 
-- **Done:** phase 1 `hello-service` + CI and security tooling (PR #2, draft, branch `phase1/hello-service`).
-- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested in a real Codespace: a new session found where we stopped. Its Pull Request (#4, green CI) targets `phase1/hello-service`. Dependabot configured for `.devcontainer/` (features + `requirements.txt`; the base image stays manual).
+- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10): Pull Request and 8 green checks required.
+- **In progress:** documentation of the `main` protection (branch `docs/protect-main`).
 - **Next:**
-  1. Check that the CI of #4 is still green after the Dependabot commit.
-  2. Merge the Pull Requests: #2 first, then check that #4 targets `main`. Then check on GitHub that Dependabot accepts its configuration (it only reads it on `main`).
-  3. Protect `main` (SEC-10), the last step of phase 1.
-  4. Phase 2: `auth-service`.
+  1. Review the Dependabot Pull Requests (#5, #6, #7), one by one; #5 and #6 are major versions of GitHub Actions: read their release notes first.
+  2. Phase 2: `auth-service`.
+- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job requires updating the "Protect main" ruleset on GitHub.
 
 ## Working with the user
 
@@ -24,7 +23,7 @@ The user is a beginner at coding and wants to understand each step, not just get
 - Work one roadmap step at a time; explain what changed and why in plain language, then wait for their OK before the next step.
 - Speak French with the user. `docs/ARCHITECTURE.md`, `docs/COMMANDES.md` and `docs/RESSOURCES.md` are in French; code comments, `docs/SPEC.md` and this file are in English.
 - Before running a command that may need the user's approval, explain in plain words what it does, what it changes or deletes, and the risk. Keep commands short and split by purpose. Avoid `sudo`; if it is really needed, say why and ask first.
-- Put the commands the user has to run in a commented temporary file outside the repo, so they can copy them. The user runs the Git commands (branch, commit, push).
+- Put the commands the user has to run, commented, in `~/commandes.sh` (outside the repo), so they can copy them. Always reuse this file: replace its content at each step, never create another one. The user runs the Git commands (branch, commit, push).
 - When creating new files, leave a few parts for the user to complete, with hints; then review their answers and test.
 - Update the relevant files in `docs/` and the "Current state" section above just before asking the user to commit.
 - Changes go through a branch + Pull Request; never commit directly to `main`.
