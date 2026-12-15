@@ -6,12 +6,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Simplething is a **learning project**: a small task-manager REST API (API only, no UI) built as microservices, to learn Claude Code, application security, and microservice architecture. `docs/SPEC.md` is the source of truth (user stories `US-*`, security requirements `SEC-*`, roadmap phases); read it before starting any work and reference those IDs in code, tests and PRs.
 
-Current state: phase 1 (CI + security tooling on `services/hello-service`, a hello-world service) is in its last step: protecting `main` (SEC-10). Next is phase 2 (`auth-service`).
+## Current state
+
+Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
+
+- **Done:** phase 1 `hello-service` + CI and security tooling (PR #2, draft, branch `phase1/hello-service`).
+- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested locally with the devcontainer CLI, not yet in a real Codespace.
+- **Next:**
+  1. Open the Pull Request for `phase1/devcontainer`.
+  2. Test it in a new Codespace created from that branch; keep the old Codespace until it works.
+  3. Configure Dependabot for `.devcontainer/`.
+  4. Merge the Pull Requests.
+  5. Protect `main` (SEC-10), the last step of phase 1.
+  6. Phase 2: `auth-service`.
 
 ## Working with the user
 
 The user is a beginner at coding and wants to understand each step, not just get results.
 - Work one roadmap step at a time; explain what changed and why in plain language, then wait for their OK before the next step.
+- Speak French with the user. `docs/ARCHITECTURE.md`, `docs/COMMANDES.md` and `docs/RESSOURCES.md` are in French; code comments, `docs/SPEC.md` and this file are in English.
+- Before running a command that may need the user's approval, explain in plain words what it does, what it changes or deletes, and the risk. Keep commands short and split by purpose. Avoid `sudo`; if it is really needed, say why and ask first.
+- Put the commands the user has to run in a commented temporary file outside the repo, so they can copy them. The user runs the Git commands (branch, commit, push).
+- When creating new files, leave a few parts for the user to complete, with hints; then review their answers and test.
+- Update the relevant files in `docs/` and the "Current state" section above just before asking the user to commit.
 - Changes go through a branch + Pull Request; never commit directly to `main`.
 
 ## Stack
@@ -40,6 +57,8 @@ ruff (lint/format), mypy, pytest + pytest-cov (≥ 80% coverage), Bandit, CodeQL
 
 ## Commands
 
+A new Codespace is set up by `.devcontainer/` (tools, hello-service venv, gitleaks hook). To redo the project setup by hand, from the root: `bash .devcontainer/setup.sh`.
+
 One virtual environment per service, not committed. From `services/hello-service/`:
 
 ```bash
@@ -58,7 +77,7 @@ From the repository root (whole repo, as in CI):
 services/hello-service/.venv/bin/ruff check .
 services/hello-service/.venv/bin/ruff format --check .
 services/hello-service/.venv/bin/bandit -c pyproject.toml -r .
-pre-commit run --all-files                                         # gitleaks; run `pre-commit install` once per clone
+pre-commit run --all-files                                         # gitleaks; hook activated by .devcontainer/setup.sh
 docker build -t hello-service services/hello-service
 docker run --rm -p 8000:8000 hello-service                         # then GET http://localhost:8000/health
 ```

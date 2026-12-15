@@ -10,6 +10,10 @@ Simplething/
 ├── CLAUDE.md               instructions pour Claude Code
 ├── README.md               présentation du dépôt
 ├── .gitignore              fichiers que Git doit ignorer
+├── .devcontainer/          la recette du Codespace
+│   ├── devcontainer.json   image de base, outils, utilisateur
+│   ├── devcontainer-lock.json   empreintes des features (généré)
+│   └── setup.sh            prépare le projet (venv, pipx, hook)
 ├── .github/
 │   ├── dependabot.yml      mises à jour automatiques des dépendances
 │   └── workflows/          la CI (ci.yml, codeql.yml)
@@ -54,6 +58,42 @@ Liste les fichiers que Git ne doit jamais suivre :
 - `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.coverage`, `htmlcov/` : caches et rapports des outils.
 - `*.env`, `.env.*` : **les fichiers de secrets** (mots de passe, clés). Le dépôt est public : un secret commité
   est un secret publié (SEC-5).
+
+## Le Codespace : `.devcontainer/`
+
+GitHub lit ce dossier pour construire chaque nouveau Codespace. Sans lui, il utilise son image par défaut, et il faut
+réinstaller à la main Claude Code, le venv et le hook (c'est arrivé après la suppression d'un Codespace).
+
+| Fichier | Rôle |
+|---------|------|
+| `devcontainer.json` | La recette : image de base, *features*, utilisateur, script à lancer. Du JSON avec commentaires `//`. |
+| `devcontainer-lock.json` | Les empreintes SHA-256 des features. Généré, ne pas modifier à la main (même idée que `requirements.txt`). |
+| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de `hello-service`, `pre-commit`, `pip-tools`, hook gitleaks. Peut être relancé sans risque. |
+
+Une **feature** est un bloc d'installation prêt à l'emploi, ajouté par-dessus l'image. Elles viennent de `ghcr.io`
+(*GitHub Container Registry*), un entrepôt public comme Docker Hub, géré par GitHub.
+
+| Feature | Pourquoi |
+|---------|----------|
+| `docker-in-docker` | L'image de base, plus légère que celle par défaut, ne contient pas Docker. `moby: false` = paquets officiels Docker CE. |
+| `github-cli` | La commande `gh` (PR, résultats de CI). |
+| `node` | Fournit `npm`, nécessaire pour installer Claude Code. Sans elle, la construction échoue : le Node.js de Debian vient sans `npm`. |
+| `claude-code` | Claude Code. `1.0.5` est la version de l'**installateur** ; Claude Code est installé dans sa dernière version. |
+
+**Pourquoi `vscode` et pas root ?** Pour limiter les dégâts d'une erreur. Mais `vscode` peut utiliser `sudo` sans mot
+de passe : la protection est plus faible que celle d'`appuser` dans l'image de `hello-service`.
+
+**Ce qui est épinglé :** l'image (digest), les features (version + empreinte), `pre-commit` et `pip-tools` (version, dans
+`setup.sh`). **Ce qui ne l'est pas :** Claude Code, Docker et `gh`, installés dans leur dernière version, et Node.js,
+dont seule la version majeure (24) est fixée.
+
+**Entretien :** Dependabot n'est pas encore configuré pour ce dossier. D'ici là, vérifier les versions à la main.
+
+**Ce qui n'est pas automatique, et pourquoi :** la connexion à Claude Code. Un jeton enregistré dans les secrets Codespaces
+l'éviterait, mais il serait valable longtemps et lisible par tout programme du Codespace.
+
+**Ce qui disparaît avec un Codespace :** les modifications non poussées, les conversations et la mémoire de Claude Code.
+Un *rebuild* garde les fichiers du dépôt, mais efface aussi la connexion, les conversations et la mémoire.
 
 ## hello-service
 
@@ -397,13 +437,13 @@ Le hook lance `gitleaks git --pre-commit --staged` : il ne scanne que ce qui a �
 très vite (quelques ms). L'historique complet reste le travail de la CI.
 
 **Pourquoi la CI reste obligatoire :** le fichier de config est versionné, mais le hook vit dans `.git/hooks/`, qui
-n'est jamais envoyé sur GitHub. Chaque développeur doit lancer `pre-commit install` lui-même, et peut contourner le
-hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
+n'est jamais envoyé sur GitHub. Dans un nouveau Codespace, `.devcontainer/setup.sh` l'active ; ailleurs, chaque
+développeur doit lancer ce script ou `pre-commit install` lui-même. Et chacun peut contourner le hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
 
 **Pourquoi pre-commit est installé avec pipx et pas dans le venv du service :** il n'appartient à aucun service.
 Le venv d'un service, c'est la caisse à outils d'un chantier (versions figées dans `requirements-dev.txt`,
 reproduites en CI). pipx, c'est l'établi de l'atelier : des outils pour tout le repo, chacun dans son propre venv.
-Limite : la version de pre-commit n'est pas épinglée dans le repo (celle de gitleaks l'est, via `rev`).
+La version de pre-commit est fixée dans `.devcontainer/setup.sh`, celle de gitleaks via `rev`.
 
 | Démo | Faux secret dans l'historique ? | Public ? | Nettoyage |
 |------|---------------------------------|----------|-----------|

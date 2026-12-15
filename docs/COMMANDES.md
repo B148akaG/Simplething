@@ -248,14 +248,14 @@ première trouvée. `/usr/local/py-utils/bin` (outils pipx de l'image Codespace)
 simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enlève.
 
 > ⚠️ Pièges rencontrés :
-> - L'image Codespace contient déjà `bandit`, `mypy`, `pytest`… (installés par pipx, version inconnue). Taper `bandit`
+> - L'image Codespace par défaut contient déjà `bandit`, `mypy`, `pytest`… (installés par pipx, version inconnue). Taper `bandit`
 >   lance **celui de l'image**, pas celui du venv (version épinglée, comme en CI). Toujours utiliser `.venv/bin/...`.
 > - Remplir un TODO en **décommentant** une ligne d'explication au lieu d'écrire la valeur après `id:` : la ligne
 >   devient du YAML invalide et `id:` reste vide.
 > - YAML : `v8.30.1` est lu comme du texte sans guillemets, mais `1.10` serait lu comme le nombre `1.1`.
 >   Dans le doute, mettre des guillemets.
-> - pipx, pre-commit et le hook n'existent que dans **ce** Codespace : dans un nouveau, refaire
->   `pipx install pre-commit` puis `pre-commit install`.
+> - pre-commit et le hook n'existent que dans **ce** Codespace. Dans un nouveau, `.devcontainer/setup.sh` les
+>   réinstalle automatiquement (voir « Codespace : la recette `.devcontainer/` »).
 
 ## Images Docker : Trivy (SEC-7)
 
@@ -313,7 +313,7 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `pipx install pip-tools` | Installe `pip-compile` (à refaire dans un nouveau Codespace). |
+| `pipx install pip-tools` | Installe `pip-compile` (fait par `.devcontainer/setup.sh` dans un nouveau Codespace). |
 | `pip-compile --generate-hashes --strip-extras requirements.in` | Génère `requirements.txt` : toutes les dépendances, avec versions et empreintes. Depuis `services/hello-service/`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in` | Pareil pour les outils de développement. À lancer **après** la commande précédente, car il reprend les versions de `requirements.txt`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in` | Pareil pour les outils de tout le repo. Depuis la **racine**. |
@@ -351,3 +351,30 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 > - `A new release of pip is available` juste après une mise à jour de pip : le message vient de l'**ancien** pip, qui
 >   tournait encore.
 > - `dependency-review` rouge avec `Forbidden` : le graphe de dépendances est désactivé dans les réglages GitHub.
+
+## Codespace : la recette `.devcontainer/`
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `bash .devcontainer/setup.sh` | Prépare le projet : venv, pre-commit, pip-tools, hook. Lancé tout seul dans un nouveau Codespace ; peut être relancé à la main. Depuis la racine. |
+| `bash -n script.sh` | Vérifie la **syntaxe** d'un script sans l'exécuter. Aucun message = correct. Ne vérifie pas que les chemins existent. |
+| `grep -rn "texte" dossier` | Cherche un texte dans tous les fichiers d'un dossier (`-r`), avec les numéros de ligne (`-n`). |
+| `git switch -c ma-branche` | Crée une branche et s'y place (`-c` = *create*). |
+| `sudo commande` | Exécute la commande avec les droits de **root**. Toujours comprendre la commande avant. |
+| `rm -rf dossier` | Supprime un dossier et son contenu (`-r`), sans confirmation (`-f`). **Définitif** : vérifier le chemin avant. |
+| `docker rm -f conteneur` | Arrête et supprime un conteneur, même s'il tourne. |
+
+**Dans un nouveau Codespace :**
+
+1. Attendre la fin de l'installation (quelques minutes).
+2. Lancer `claude` et se connecter. Si le navigateur affiche une erreur `localhost` : copier l'URL affichée dans le
+   terminal, l'ouvrir dans le navigateur, puis coller le code obtenu dans le terminal.
+3. Vérifier `git config user.email` avant le premier commit (adresse `...@users.noreply.github.com`).
+
+**À la fin de chaque séance :** commit + push. Ce qui n'est pas poussé disparaît si le Codespace est supprimé.
+
+> ⚠️ Pièges rencontrés :
+> - Un `/` au début d'un chemin change tout : `/services/...` part de la racine de la **machine** (chemin absolu),
+>   `services/...` part du dossier courant (chemin relatif).
+> - Dans Claude Code, une commande doit commencer par `!` pour être exécutée ; sans `!`, c'est un message pour Claude.
+> - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.
