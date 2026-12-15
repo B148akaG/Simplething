@@ -377,4 +377,6 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 > - Un `/` au début d'un chemin change tout : `/services/...` part de la racine de la **machine** (chemin absolu),
 >   `services/...` part du dossier courant (chemin relatif).
 > - Dans Claude Code, une commande doit commencer par `!` pour être exécutée ; sans `!`, c'est un message pour Claude.
+> - `DeprecationWarning: The opentelemetry._logs module is deprecated` pendant les tests : vient du code de FastAPI, pas
+>   du nôtre. Sans danger : ça marche encore, et les versions sont verrouillées. Ne pas le masquer.
 > - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.

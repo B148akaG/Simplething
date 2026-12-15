@@ -11,14 +11,13 @@ Simplething is a **learning project**: a small task-manager REST API (API only, 
 Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
 
 - **Done:** phase 1 `hello-service` + CI and security tooling (PR #2, draft, branch `phase1/hello-service`).
-- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested locally with the devcontainer CLI, not yet in a real Codespace.
+- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested in a real Codespace: a new session found where we stopped. Its Pull Request targets `phase1/hello-service`.
 - **Next:**
-  1. Open the Pull Request for `phase1/devcontainer`.
-  2. Test it in a new Codespace created from that branch; keep the old Codespace until it works.
-  3. Configure Dependabot for `.devcontainer/`.
-  4. Merge the Pull Requests.
-  5. Protect `main` (SEC-10), the last step of phase 1.
-  6. Phase 2: `auth-service`.
+  1. Open the Pull Request for `phase1/devcontainer` (if not done yet) and get a green CI.
+  2. Configure Dependabot for `.devcontainer/`.
+  3. Merge the Pull Requests: #2 first, then check that the dev container one targets `main`.
+  4. Protect `main` (SEC-10), the last step of phase 1.
+  5. Phase 2: `auth-service`.
 
 ## Working with the user
 
