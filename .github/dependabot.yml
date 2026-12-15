@@ -10,6 +10,7 @@ updates:
     directories:
       - "/"
       - "/services/*"
+      - "/.devcontainer"
     schedule:
       interval: "weekly"
     # Wait 7 days after a release before proposing it: hacked versions are often found within days.
@@ -34,6 +35,17 @@ updates:
   # --- 3. Docker base image ("FROM python:3.14-slim" line in our Dockerfile) ---------------
   - package-ecosystem: "docker"
     directories: ["/services/*"]
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
+  # --- 4. Dev container features ("features" in .devcontainer/devcontainer.json) -----------
+  # Updates the features and devcontainer-lock.json. NOT the base image ("image" line):
+  # Dependabot doesn't support it there, so its version and digest must be checked by hand.
+  - package-ecosystem: "devcontainers"
+    # "/" = the repository root: Dependabot looks inside .devcontainer/ by itself.
+    directory: "/"
     schedule:
       interval: "weekly"
     cooldown:

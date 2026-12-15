@@ -223,3 +223,14 @@ Un sujet par section ; on en ajoute au fur et à mesure.
   Exiger la relecture d'une personne précise quand certains fichiers sont modifiés.
 - [GitHub — Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions)
   Moindre privilège, actions tierces, pourquoi éviter `pull_request_target`.
+
+## Dev containers et Codespaces
+
+- [GitHub — Introduction aux dev containers](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers)
+  Comment GitHub utilise `.devcontainer/` pour construire un Codespace. À lire en premier.
+- [Référence de `devcontainer.json`](https://containers.dev/implementors/json_reference/)
+  Toutes les options possibles du fichier.
+- [Liste des features](https://containers.dev/features)
+  Les blocs prêts à l'emploi. N'importe qui peut en publier : regarder qui est l'auteur.
+- [Claude Code — Development containers](https://code.claude.com/docs/en/devcontainer)
+  Installer Claude Code dans un dev container, et ce qui est conservé ou non.
