@@ -191,6 +191,11 @@ Détail de la commande `docker run` :
 | `git push -u origin demo/gitleaks` | Envoie une nouvelle branche sur GitHub. `-u` la lie à la branche distante pour les prochains `push`/`pull`. |
 | `gh pr create --draft --base X --head Y --title "…" --body "…"` | Ouvre une PR en brouillon : `--head` propose le code, `--base` le recevrait. Une base autre que `main` permet une PR qui ne montre qu'un petit changement. |
 | `gh pr checks --watch` | Sans numéro : suit les checks de la PR de la branche courante. |
+| `gh pr ready 2` | Sort la PR #2 du mode brouillon. |
+| `gh pr edit 4 --base main` | Change la branche visée par la PR #4. |
+| `gh pr diff 4 --name-only` | Liste les fichiers modifiés par la PR #4. |
+| `gh pr merge 2 --merge` | Fusionne la PR #2 en gardant ses commits (*merge commit*). Peut ne rien afficher : vérifier avec `gh pr view 2 --json state`. |
+| `git push origin --delete branche` | Supprime une branche sur GitHub. À faire une fois la PR fusionnée. |
 | `gh pr close 3 --delete-branch` | Ferme la PR #3 et supprime sa branche, sur GitHub et en local. |
 | `git branch -a` | Liste les branches locales **et** les copies locales des branches distantes (`remotes/origin/...`). |
 | `git ls-remote --heads origin` | Demande **à GitHub** les branches qui existent vraiment en ce moment. |
@@ -384,5 +389,5 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 > - `DeprecationWarning: The opentelemetry._logs module is deprecated` pendant les tests : vient du code de FastAPI, pas
 >   du nôtre. Sans danger : ça marche encore, et les versions sont verrouillées. Ne pas le masquer.
 > - Dependabot : l'écosystème s'écrit `devcontainers`, avec un `s`. Sans lui, le YAML est valide mais Dependabot refuse la
->   configuration : un fichier bien écrit n'est pas forcément un fichier juste.
+>   configuration (contrôle `.github/dependabot.yml` de la PR) : un fichier bien écrit n'est pas forcément un fichier juste.
 > - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.

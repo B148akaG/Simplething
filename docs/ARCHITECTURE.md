@@ -422,10 +422,30 @@ une nouvelle version sort, la CI la teste, et un humain décide.
 | `cooldown: default-days: 7` | Attend 7 jours après une sortie : les versions piégées sont souvent repérées vite. Les corrections de sécurité ne sont pas retardées. |
 | `groups` | Regroupe les mises à jour mineures Python dans une seule PR. Une version majeure a sa propre PR. |
 
-GitHub ne lit ce fichier que sur `main`. À ne pas confondre :
+GitHub ne l'applique que sur `main`, mais le valide dès la PR (contrôle `.github/dependabot.yml`). À ne pas confondre :
 - ***version updates*** (ce fichier) : proposer les nouvelles versions ;
 - ***security updates*** (réglage GitHub) : corriger une faille connue ;
 - ***malware alerts*** (réglage GitHub) : prévenir d'un paquet piégé **exprès**, et pas d'une simple erreur.
+
+## Protection de `main` (SEC-10)
+
+Réglage du site GitHub (Settings → Rules → Rulesets → « Protect main »), pas un fichier du dépôt. Sans exception, même
+pour le propriétaire :
+
+| Règle | Effet |
+|-------|-------|
+| Pull Request obligatoire | Pas de `git push` direct sur `main`. |
+| Contrôles obligatoires (*required status checks*) | Fusion refusée tant que les 8 contrôles de la CI ne sont pas verts. |
+| Suppression et `push --force` interdits | L'historique de `main` ne peut être ni effacé ni réécrit. |
+
+- **Les noms comptent :** GitHub reconnaît un contrôle par son nom exact. Renommer un job de la CI oblige à modifier la
+  règle, sinon les PR attendent sans fin un contrôle qui n'existe plus.
+- **`.github/dependabot.yml` n'est pas obligatoire :** ce contrôle n'apparaît que si la PR modifie ce fichier ; il
+  bloquerait toutes les autres.
+- **Trois contrôles CodeQL :** `CodeQL (python)` et `CodeQL (actions)` prouvent que l'analyse a tourné ; `CodeQL` donne
+  son résultat.
+- **Une PR n'a pas besoin d'être à jour avec `main`** pour être fusionnée : plus simple à une personne, et la CI tourne de
+  nouveau sur `main` après la fusion.
 
 ## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
 
