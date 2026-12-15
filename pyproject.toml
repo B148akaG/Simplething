@@ -1,0 +1,17 @@
+# Repository-wide tool configuration (not a Python project: no [project] section here).
+# Each service keeps its own pyproject.toml for its own tools (ruff rules, mypy, pytest):
+# ruff uses the pyproject.toml closest to each file, so services keep their rules.
+
+# Bandit (SAST) runs from the repository root: "scan everything by default,
+# exclude explicitly". A new service is scanned automatically, nobody has to remember to add it.
+# Run it with: bandit -c pyproject.toml -r .
+[tool.bandit]
+# Folders that are NOT our code. Bandit does not read .gitignore, so we must list them.
+# .venv = installed libraries (4,273 findings that are not in our code); .git = Git's internal history.
+# Only exclude what is NOT our code: excluding .github or docs would hide any future script there.
+exclude_dirs = [".venv", ".git"]
+
+# Rule B101 (use of "assert") is skipped ONLY in test files: assert is how pytest checks results.
+# Every other rule still applies to tests (e.g. shell injection in a test helper is still reported).
+[tool.bandit.assert_used]
+skips = ["*/tests/*.py", "*/test_*.py"]

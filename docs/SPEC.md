@@ -85,7 +85,7 @@ Key microservice rules we will follow:
 
 | Topic | Recommendation | Why (for a beginner) |
 |-------|----------------|----------------------|
-| Language | **Python 3.13** | Most readable language, huge community |
+| Language | **Python 3.14** | Most readable language, huge community |
 | Web framework | **FastAPI** | Little code, automatic API docs page, built-in input validation |
 | Database | **PostgreSQL** (SQLite for local tests) | Industry standard, free |
 | Containers | **Docker + Docker Compose** | Run all services with `docker compose up` |
@@ -151,7 +151,8 @@ Reference: OWASP Top 10 and OWASP API Security Top 10.
 | 2 | auth-service (US-1, US-2) + tests | Register/login working |
 | 3 | tasks-service (US-3 → US-7) + tests | Task CRUD with ownership checks |
 | 4 | Gateway + docker compose + integration & DAST tests | Full system runs with one command |
-| 5 | (optional) notification-service + message queue | Async events |
+| 5 | Observability with OpenTelemetry: logs, metrics and traces across services (no passwords or tokens in them) | One request can be followed from the gateway to the database |
+| 6 | (optional) notification-service + message queue | Async events, visible in the traces |
 
 Each phase = one or more small Pull Requests, reviewed before merge.
 
@@ -163,6 +164,8 @@ Each phase = one or more small Pull Requests, reviewed before merge.
 | 2026-11-26 | Stack: Python + FastAPI, PostgreSQL, Docker Compose |
 | 2026-11-26 | Repo: public on GitHub, developed in Codespaces, CI on GitHub Actions |
 | 2026-11-26 | v1 is API only (no web page) |
+| 2026-11-26 | Python 3.14 instead of 3.13: same version as the Codespace, CI and Docker |
+| 2026-12-11 | Add OpenTelemetry as phase 5, once several services talk to each other; notification-service moves to phase 6 |
 
 ## Glossary
 
@@ -172,4 +175,5 @@ Each phase = one or more small Pull Requests, reviewed before merge.
 - **CI (Continuous Integration)**: robots that test every change automatically before it's accepted.
 - **JWT / token**: a signed "badge" proving who you are, sent with each request.
 - **Pull Request (PR)**: a proposed change, reviewed and tested before joining `main`.
+- **Observability / OpenTelemetry**: understanding a running system from its logs, metrics and traces / the open standard to collect them.
 - **SAST / DAST / SCA**: security scans of source code / of the running app / of third-party libraries.

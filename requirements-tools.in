@@ -1,0 +1,5 @@
+# Repository-wide code checking tools, run from the repository root (CI job "repo-checks").
+# Pinned versions: same results locally and in CI. Keep them in sync with
+# services/*/requirements-dev.txt (Dependabot will update both).
+ruff==0.17.6
+bandit==1.9.4
