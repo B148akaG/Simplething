@@ -15,10 +15,17 @@ python3 -m venv services/hello-service/.venv
 # --require-hashes: refuse any package whose fingerprint doesn't match the lock file (SEC-6).
 services/hello-service/.venv/bin/python -m pip install --require-hashes -r services/hello-service/requirements-dev.txt
 
-# --- 2. Tools for the whole repository, each in its own venv (pipx) ---
-pipx install pre-commit==4.7.0
-pipx install pip-tools==7.7.0
+# --- 2. Tools for the whole repository (pre-commit, pip-tools), in their own venv ---
+python3 -m venv .devcontainer/.venv
+
+# Same hash check as above. This file also locks the dependencies of the tools.
+.devcontainer/.venv/bin/pip install --require-hashes -r .devcontainer/requirements.txt
+
+# Make both commands usable from any folder: ~/.local/bin is in the PATH of the Codespace.
+# ln -s = create a shortcut (symbolic link), -f = replace it if it already exists.
+mkdir -p "$HOME/.local/bin"
+ln -sf "$PWD/.devcontainer/.venv/bin/pre-commit" "$PWD/.devcontainer/.venv/bin/pip-compile" "$HOME/.local/bin/"
 
 # --- 3. gitleaks hook (SEC-5) ---
 # Installing pre-commit is not enough: the hook must also be activated in this clone.
-pre-commit install
+.devcontainer/.venv/bin/pre-commit install

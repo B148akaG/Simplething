@@ -13,7 +13,8 @@ Simplething/
 ├── .devcontainer/          la recette du Codespace
 │   ├── devcontainer.json   image de base, outils, utilisateur
 │   ├── devcontainer-lock.json   empreintes des features (généré)
-│   └── setup.sh            prépare le projet (venv, pipx, hook)
+│   ├── requirements.in / .txt   pre-commit et pip-tools (liste / verrouillage)
+│   └── setup.sh            prépare le projet (venvs, outils, hook)
 ├── .github/
 │   ├── dependabot.yml      mises à jour automatiques des dépendances
 │   └── workflows/          la CI (ci.yml, codeql.yml)
@@ -68,7 +69,8 @@ réinstaller à la main Claude Code, le venv et le hook (c'est arrivé après la
 |---------|------|
 | `devcontainer.json` | La recette : image de base, *features*, utilisateur, script à lancer. Du JSON avec commentaires `//`. |
 | `devcontainer-lock.json` | Les empreintes SHA-256 des features. Généré, ne pas modifier à la main (même idée que `requirements.txt`). |
-| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de `hello-service`, `pre-commit`, `pip-tools`, hook gitleaks. Peut être relancé sans risque. |
+| `requirements.in` / `.txt` | Les outils du Codespace, `pre-commit` et `pip-tools` : liste écrite à la main / verrouillage généré, avec empreintes. |
+| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de `hello-service`, venv des outils (`.devcontainer/.venv`), hook gitleaks. Peut être relancé sans risque. |
 
 Une **feature** est un bloc d'installation prêt à l'emploi, ajouté par-dessus l'image. Elles viennent de `ghcr.io`
 (*GitHub Container Registry*), un entrepôt public comme Docker Hub, géré par GitHub.
@@ -83,11 +85,15 @@ Une **feature** est un bloc d'installation prêt à l'emploi, ajouté par-dessus
 **Pourquoi `vscode` et pas root ?** Pour limiter les dégâts d'une erreur. Mais `vscode` peut utiliser `sudo` sans mot
 de passe : la protection est plus faible que celle d'`appuser` dans l'image de `hello-service`.
 
-**Ce qui est épinglé :** l'image (digest), les features (version + empreinte), `pre-commit` et `pip-tools` (version, dans
-`setup.sh`). **Ce qui ne l'est pas :** Claude Code, Docker et `gh`, installés dans leur dernière version, et Node.js,
+**Ce qui est épinglé :** l'image (digest), les features (version + empreinte), `pre-commit` et `pip-tools` (version + empreinte,
+dépendances comprises, dans `requirements.txt`). **Ce qui ne l'est pas :** Claude Code, Docker et `gh`, installés dans leur dernière version, et Node.js,
 dont seule la version majeure (24) est fixée.
 
-**Entretien :** Dependabot n'est pas encore configuré pour ce dossier. D'ici là, vérifier les versions à la main.
+**Entretien :** Dependabot surveille les features (écosystème `devcontainers`) et `requirements.txt` (écosystème `pip`).
+Il ne met pas à jour l'image de base (`image`) : vérifier sa version et son digest à la main.
+
+**Pourquoi les versions des outils ne sont pas dans `setup.sh` ?** Dependabot ne lit que les formats qu'il connaît, pas un
+script. Le fichier `requirements.txt` permet aussi de vérifier les empreintes (SEC-6).
 
 **Ce qui n'est pas automatique, et pourquoi :** la connexion à Claude Code. Un jeton enregistré dans les secrets Codespaces
 l'éviterait, mais il serait valable longtemps et lisible par tout programme du Codespace.
@@ -411,7 +417,7 @@ une nouvelle version sort, la CI la teste, et un humain décide.
 
 | Réglage | Rôle |
 |---------|------|
-| `package-ecosystem` : `pip`, `github-actions`, `docker` | Les trois familles à surveiller. |
+| `package-ecosystem` : `pip`, `github-actions`, `docker`, `devcontainers` | Les quatre familles à surveiller. |
 | `interval: "weekly"` | Cherche les nouveautés chaque semaine. |
 | `cooldown: default-days: 7` | Attend 7 jours après une sortie : les versions piégées sont souvent repérées vite. Les corrections de sécurité ne sont pas retardées. |
 | `groups` | Regroupe les mises à jour mineures Python dans une seule PR. Une version majeure a sa propre PR. |
@@ -440,10 +446,11 @@ très vite (quelques ms). L'historique complet reste le travail de la CI.
 n'est jamais envoyé sur GitHub. Dans un nouveau Codespace, `.devcontainer/setup.sh` l'active ; ailleurs, chaque
 développeur doit lancer ce script ou `pre-commit install` lui-même. Et chacun peut contourner le hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
 
-**Pourquoi pre-commit est installé avec pipx et pas dans le venv du service :** il n'appartient à aucun service.
+**Pourquoi pre-commit a son propre venv, et pas celui du service :** il n'appartient à aucun service.
 Le venv d'un service, c'est la caisse à outils d'un chantier (versions figées dans `requirements-dev.txt`,
-reproduites en CI). pipx, c'est l'établi de l'atelier : des outils pour tout le repo, chacun dans son propre venv.
-La version de pre-commit est fixée dans `.devcontainer/setup.sh`, celle de gitleaks via `rev`.
+reproduites en CI). `.devcontainer/.venv`, c'est l'établi de l'atelier : des outils pour tout le repo, accessibles partout
+grâce à des raccourcis dans `~/.local/bin`. La version de pre-commit est fixée dans `.devcontainer/requirements.in`,
+celle de gitleaks via `rev`.
 
 | Démo | Faux secret dans l'historique ? | Public ? | Nettoyage |
 |------|---------------------------------|----------|-----------|

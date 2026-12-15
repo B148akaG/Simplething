@@ -11,13 +11,12 @@ Simplething is a **learning project**: a small task-manager REST API (API only, 
 Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
 
 - **Done:** phase 1 `hello-service` + CI and security tooling (PR #2, draft, branch `phase1/hello-service`).
-- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested in a real Codespace: a new session found where we stopped. Its Pull Request targets `phase1/hello-service`.
+- **In progress:** `.devcontainer/` on branch `phase1/devcontainer`, created from `phase1/hello-service`. Tested in a real Codespace: a new session found where we stopped. Its Pull Request (#4, green CI) targets `phase1/hello-service`. Dependabot configured for `.devcontainer/` (features + `requirements.txt`; the base image stays manual).
 - **Next:**
-  1. Open the Pull Request for `phase1/devcontainer` (if not done yet) and get a green CI.
-  2. Configure Dependabot for `.devcontainer/`.
-  3. Merge the Pull Requests: #2 first, then check that the dev container one targets `main`.
-  4. Protect `main` (SEC-10), the last step of phase 1.
-  5. Phase 2: `auth-service`.
+  1. Check that the CI of #4 is still green after the Dependabot commit.
+  2. Merge the Pull Requests: #2 first, then check that #4 targets `main`. Then check on GitHub that Dependabot accepts its configuration (it only reads it on `main`).
+  3. Protect `main` (SEC-10), the last step of phase 1.
+  4. Phase 2: `auth-service`.
 
 ## Working with the user
 
@@ -87,4 +86,5 @@ Dependencies: edit the `.in` file, never the generated `.txt`, then recompile (p
 pip-compile --generate-hashes --strip-extras requirements.in                          # in the service folder
 pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in       # in the service folder
 pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in     # at the root
+pip-compile --allow-unsafe --generate-hashes --strip-extras requirements.in           # in .devcontainer/
 ```

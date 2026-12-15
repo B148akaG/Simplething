@@ -219,8 +219,8 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `pipx install pre-commit` | Installe un **outil en ligne de commande** dans son propre venv dédié, et place un raccourci dans un dossier du `PATH` : utilisable partout, sans conflit de dépendances. |
-| `pre-commit --version` | Vérifie l'installation. |
+| `pipx install X` | Installe un **outil en ligne de commande** dans son propre venv dédié, et place un raccourci dans un dossier du `PATH` : utilisable partout, sans conflit de dépendances. |
+| `pre-commit --version` | Vérifie l'installation (faite par `.devcontainer/setup.sh`). |
 | `pre-commit validate-config` | Vérifie que `.pre-commit-config.yaml` est valide. Aucun message = valide. |
 | `pre-commit install` | Active le hook dans **ce** repo : écrit `.git/hooks/pre-commit`. À faire une fois par repo et par machine. |
 | `pre-commit run --all-files` | Lance les hooks à la main sur tous les fichiers, sans commit. La 1re fois, télécharge et compile les outils (cache dans `~/.cache/pre-commit/`). |
@@ -241,6 +241,9 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 Règle : une **bibliothèque** dont le code a besoin → pip dans le venv du projet. Un **outil** pour soi ou pour tout le
 repo → pipx (ou `uv tool install`, équivalent plus récent). L'interpréteur Python reste partagé : s'il change,
 `pipx reinstall-all` reconstruit les outils.
+
+Dans ce repo, `pre-commit` et `pip-tools` ne passent plus par pipx : `setup.sh` fait la même chose à la main (un venv et
+des raccourcis dans `~/.local/bin`), pour vérifier les empreintes et laisser Dependabot proposer les mises à jour.
 
 **Le `PATH` et les venvs :** le shell cherche une commande dans les dossiers du `PATH`, dans l'ordre, et prend la
 première trouvée. `/usr/local/py-utils/bin` (outils pipx de l'image Codespace) est dans le `PATH` ;
@@ -313,10 +316,10 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `pipx install pip-tools` | Installe `pip-compile` (fait par `.devcontainer/setup.sh` dans un nouveau Codespace). |
 | `pip-compile --generate-hashes --strip-extras requirements.in` | Génère `requirements.txt` : toutes les dépendances, avec versions et empreintes. Depuis `services/hello-service/`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in` | Pareil pour les outils de développement. À lancer **après** la commande précédente, car il reprend les versions de `requirements.txt`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in` | Pareil pour les outils de tout le repo. Depuis la **racine**. |
+| `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements.in` | Pareil pour les outils du Codespace. Depuis **`.devcontainer/`**. |
 | `services/hello-service/.venv/bin/python -m pip install --require-hashes -r services/hello-service/requirements-dev.txt` | Aligne le venv local sur les versions verrouillées. Depuis la racine. |
 | `code -g fichier:16` | Ouvre un fichier dans l'éditeur, à la ligne 16. |
 
@@ -356,7 +359,8 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `bash .devcontainer/setup.sh` | Prépare le projet : venv, pre-commit, pip-tools, hook. Lancé tout seul dans un nouveau Codespace ; peut être relancé à la main. Depuis la racine. |
+| `bash .devcontainer/setup.sh` | Prépare le projet : venvs, pre-commit, pip-tools, hook. Lancé tout seul dans un nouveau Codespace ; peut être relancé à la main. Depuis la racine. |
+| `ln -sf cible raccourci` | Crée un raccourci (lien symbolique, `-s`) vers un fichier ; `-f` remplace le raccourci s'il existe déjà. |
 | `bash -n script.sh` | Vérifie la **syntaxe** d'un script sans l'exécuter. Aucun message = correct. Ne vérifie pas que les chemins existent. |
 | `grep -rn "texte" dossier` | Cherche un texte dans tous les fichiers d'un dossier (`-r`), avec les numéros de ligne (`-n`). |
 | `git switch -c ma-branche` | Crée une branche et s'y place (`-c` = *create*). |
@@ -379,4 +383,6 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 > - Dans Claude Code, une commande doit commencer par `!` pour être exécutée ; sans `!`, c'est un message pour Claude.
 > - `DeprecationWarning: The opentelemetry._logs module is deprecated` pendant les tests : vient du code de FastAPI, pas
 >   du nôtre. Sans danger : ça marche encore, et les versions sont verrouillées. Ne pas le masquer.
+> - Dependabot : l'écosystème s'écrit `devcontainers`, avec un `s`. Sans lui, le YAML est valide mais Dependabot refuse la
+>   configuration : un fichier bien écrit n'est pas forcément un fichier juste.
 > - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.
