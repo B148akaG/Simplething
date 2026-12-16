@@ -10,6 +10,11 @@ Simplething/
 ├── CLAUDE.md               instructions pour Claude Code
 ├── README.md               présentation du dépôt
 ├── .gitignore              fichiers que Git doit ignorer
+├── .devcontainer/          la recette du Codespace
+│   ├── devcontainer.json   image de base, outils, utilisateur
+│   ├── devcontainer-lock.json   empreintes des features (généré)
+│   ├── requirements.in / .txt   pre-commit et pip-tools (liste / verrouillage)
+│   └── setup.sh            prépare le projet (venvs, outils, hook)
 ├── .github/
 │   ├── dependabot.yml      mises à jour automatiques des dépendances
 │   └── workflows/          la CI (ci.yml, codeql.yml)
@@ -54,6 +59,47 @@ Liste les fichiers que Git ne doit jamais suivre :
 - `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.coverage`, `htmlcov/` : caches et rapports des outils.
 - `*.env`, `.env.*` : **les fichiers de secrets** (mots de passe, clés). Le dépôt est public : un secret commité
   est un secret publié (SEC-5).
+
+## Le Codespace : `.devcontainer/`
+
+GitHub lit ce dossier pour construire chaque nouveau Codespace. Sans lui, il utilise son image par défaut, et il faut
+réinstaller à la main Claude Code, le venv et le hook (c'est arrivé après la suppression d'un Codespace).
+
+| Fichier | Rôle |
+|---------|------|
+| `devcontainer.json` | La recette : image de base, *features*, utilisateur, script à lancer. Du JSON avec commentaires `//`. |
+| `devcontainer-lock.json` | Les empreintes SHA-256 des features. Généré, ne pas modifier à la main (même idée que `requirements.txt`). |
+| `requirements.in` / `.txt` | Les outils du Codespace, `pre-commit` et `pip-tools` : liste écrite à la main / verrouillage généré, avec empreintes. |
+| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de `hello-service`, venv des outils (`.devcontainer/.venv`), hook gitleaks. Peut être relancé sans risque. |
+
+Une **feature** est un bloc d'installation prêt à l'emploi, ajouté par-dessus l'image. Elles viennent de `ghcr.io`
+(*GitHub Container Registry*), un entrepôt public comme Docker Hub, géré par GitHub.
+
+| Feature | Pourquoi |
+|---------|----------|
+| `docker-in-docker` | L'image de base, plus légère que celle par défaut, ne contient pas Docker. `moby: false` = paquets officiels Docker CE. |
+| `github-cli` | La commande `gh` (PR, résultats de CI). |
+| `node` | Fournit `npm`, nécessaire pour installer Claude Code. Sans elle, la construction échoue : le Node.js de Debian vient sans `npm`. |
+| `claude-code` | Claude Code. `1.0.5` est la version de l'**installateur** ; Claude Code est installé dans sa dernière version. |
+
+**Pourquoi `vscode` et pas root ?** Pour limiter les dégâts d'une erreur. Mais `vscode` peut utiliser `sudo` sans mot
+de passe : la protection est plus faible que celle d'`appuser` dans l'image de `hello-service`.
+
+**Ce qui est épinglé :** l'image (digest), les features (version + empreinte), `pre-commit` et `pip-tools` (version + empreinte,
+dépendances comprises, dans `requirements.txt`). **Ce qui ne l'est pas :** Claude Code, Docker et `gh`, installés dans leur dernière version, et Node.js,
+dont seule la version majeure (24) est fixée.
+
+**Entretien :** Dependabot surveille les features (écosystème `devcontainers`) et `requirements.txt` (écosystème `pip`).
+Il ne met pas à jour l'image de base (`image`) : vérifier sa version et son digest à la main.
+
+**Pourquoi les versions des outils ne sont pas dans `setup.sh` ?** Dependabot ne lit que les formats qu'il connaît, pas un
+script. Le fichier `requirements.txt` permet aussi de vérifier les empreintes (SEC-6).
+
+**Ce qui n'est pas automatique, et pourquoi :** la connexion à Claude Code. Un jeton enregistré dans les secrets Codespaces
+l'éviterait, mais il serait valable longtemps et lisible par tout programme du Codespace.
+
+**Ce qui disparaît avec un Codespace :** les modifications non poussées, les conversations et la mémoire de Claude Code.
+Un *rebuild* garde les fichiers du dépôt, mais efface aussi la connexion, les conversations et la mémoire.
 
 ## hello-service
 
@@ -164,6 +210,7 @@ notre code, et qui tourne de la même façon partout (Codespace, CI, serveur).
 | `FROM python:3.14-slim@sha256:…` | Part de l'image officielle Python, figée par son *digest* (son empreinte exacte). `slim` = version allégée : moins de paquets système, donc moins de failles possibles. |
 | `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1` | Pas de fichiers `.pyc` inutiles, et logs affichés immédiatement. |
 | `WORKDIR /app` | Dossier de travail dans le conteneur. |
+| `RUN apt-get update && apt-get install -y --only-upgrade passwd login.defs && rm -rf ...` | **Correctif temporaire** (CVE-2026-150246) : met à jour deux paquets Debian déjà présents dans l'image Python, qui n'est pas encore corrigée. `--only-upgrade` = met à jour, n'installe rien de nouveau. `rm -rf` supprime le catalogue de paquets téléchargé, devenu inutile. À retirer quand l'image Python contiendra le correctif. |
 | `RUN useradd ... appuser` | Crée un utilisateur sans droits, sans mot de passe ni shell. Placé tôt : cette étape ne change jamais, elle reste donc toujours en cache. |
 | `COPY requirements.txt .` puis `RUN pip install ... && pip uninstall pip -y` | Installe **seulement** les dépendances d'exécution (pas les outils de test). `--require-hashes` refuse un paquet dont l'empreinte ne correspond pas. `--no-cache-dir` évite de garder les téléchargements dans l'image. Puis **supprime pip** : il ne sert qu'à installer, pas à faire tourner l'app (voir job Trivy plus bas). |
 | `COPY app/ ./app/` | Copie le code, sans les tests, dans `/app/app/` (la destination est relative au `WORKDIR`). Les fichiers appartiennent à root : `appuser` peut les lire mais pas les modifier. |
@@ -371,15 +418,35 @@ une nouvelle version sort, la CI la teste, et un humain décide.
 
 | Réglage | Rôle |
 |---------|------|
-| `package-ecosystem` : `pip`, `github-actions`, `docker` | Les trois familles à surveiller. |
+| `package-ecosystem` : `pip`, `github-actions`, `docker`, `devcontainers` | Les quatre familles à surveiller. |
 | `interval: "weekly"` | Cherche les nouveautés chaque semaine. |
 | `cooldown: default-days: 7` | Attend 7 jours après une sortie : les versions piégées sont souvent repérées vite. Les corrections de sécurité ne sont pas retardées. |
 | `groups` | Regroupe les mises à jour mineures Python dans une seule PR. Une version majeure a sa propre PR. |
 
-GitHub ne lit ce fichier que sur `main`. À ne pas confondre :
+GitHub ne l'applique que sur `main`, mais le valide dès la PR (contrôle `.github/dependabot.yml`). À ne pas confondre :
 - ***version updates*** (ce fichier) : proposer les nouvelles versions ;
 - ***security updates*** (réglage GitHub) : corriger une faille connue ;
 - ***malware alerts*** (réglage GitHub) : prévenir d'un paquet piégé **exprès**, et pas d'une simple erreur.
+
+## Protection de `main` (SEC-10)
+
+Réglage du site GitHub (Settings → Rules → Rulesets → « Protect main »), pas un fichier du dépôt. Sans exception, même
+pour le propriétaire :
+
+| Règle | Effet |
+|-------|-------|
+| Pull Request obligatoire | Pas de `git push` direct sur `main`. |
+| Contrôles obligatoires (*required status checks*) | Fusion refusée tant que les 8 contrôles de la CI ne sont pas verts. |
+| Suppression et `push --force` interdits | L'historique de `main` ne peut être ni effacé ni réécrit. |
+
+- **Les noms comptent :** GitHub reconnaît un contrôle par son nom exact. Renommer un job de la CI oblige à modifier la
+  règle, sinon les PR attendent sans fin un contrôle qui n'existe plus.
+- **`.github/dependabot.yml` n'est pas obligatoire :** ce contrôle n'apparaît que si la PR modifie ce fichier ; il
+  bloquerait toutes les autres.
+- **Trois contrôles CodeQL :** `CodeQL (python)` et `CodeQL (actions)` prouvent que l'analyse a tourné ; `CodeQL` donne
+  son résultat.
+- **Une PR n'a pas besoin d'être à jour avec `main`** pour être fusionnée : plus simple à une personne, et la CI tourne de
+  nouveau sur `main` après la fusion.
 
 ## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
 
@@ -397,13 +464,14 @@ Le hook lance `gitleaks git --pre-commit --staged` : il ne scanne que ce qui a �
 très vite (quelques ms). L'historique complet reste le travail de la CI.
 
 **Pourquoi la CI reste obligatoire :** le fichier de config est versionné, mais le hook vit dans `.git/hooks/`, qui
-n'est jamais envoyé sur GitHub. Chaque développeur doit lancer `pre-commit install` lui-même, et peut contourner le
-hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
+n'est jamais envoyé sur GitHub. Dans un nouveau Codespace, `.devcontainer/setup.sh` l'active ; ailleurs, chaque
+développeur doit lancer ce script ou `pre-commit install` lui-même. Et chacun peut contourner le hook avec `git commit --no-verify`. Hook + CI = **défense en profondeur**.
 
-**Pourquoi pre-commit est installé avec pipx et pas dans le venv du service :** il n'appartient à aucun service.
+**Pourquoi pre-commit a son propre venv, et pas celui du service :** il n'appartient à aucun service.
 Le venv d'un service, c'est la caisse à outils d'un chantier (versions figées dans `requirements-dev.txt`,
-reproduites en CI). pipx, c'est l'établi de l'atelier : des outils pour tout le repo, chacun dans son propre venv.
-Limite : la version de pre-commit n'est pas épinglée dans le repo (celle de gitleaks l'est, via `rev`).
+reproduites en CI). `.devcontainer/.venv`, c'est l'établi de l'atelier : des outils pour tout le repo, accessibles partout
+grâce à des raccourcis dans `~/.local/bin`. La version de pre-commit est fixée dans `.devcontainer/requirements.in`,
+celle de gitleaks via `rev`.
 
 | Démo | Faux secret dans l'historique ? | Public ? | Nettoyage |
 |------|---------------------------------|----------|-----------|

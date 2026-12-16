@@ -13,6 +13,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # All following commands run inside /app in the container.
 WORKDIR /app
 
+# Temporary security fix (SEC-7): update two Debian packages that come from the base image.
+# Fixes CVE-2026-150246 (HIGH) in passwd and login.defs.
+# Last base image checked, still vulnerable: sha256:382521298340...
+# If the digest in FROM is different, check again: remove this step if the new base image has
+# version 1:4.17.5-0+deb13u1 or newer of both packages, otherwise update the digest above.
+# Versions are not pinned on purpose: Debian removes old versions, so a pin would break the build later.
+# The last command deletes the downloaded package lists, useless once the update is done.
+RUN apt-get update && apt-get install -y --only-upgrade passwd login.defs && rm -rf /var/lib/apt/lists/*
+
 # Create an unprivileged user with no password and no login shell.
 # Placed early because it never changes, so this step always stays cached.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
