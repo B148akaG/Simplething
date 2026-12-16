@@ -10,12 +10,12 @@ Simplething is a **learning project**: a small task-manager REST API (API only, 
 
 Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
 
-- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10): Pull Request and 8 green checks required.
-- **In progress:** documentation of the `main` protection (branch `docs/protect-main`).
+- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10, documented in PR #8): Pull Request and 8 green checks required. Dependabot PR #5 merged.
+- **In progress:** fix CVE-2026-150246 found by Trivy in the base image of `hello-service` (branch `fix/cve-2026-150246`).
 - **Next:**
-  1. Review the Dependabot Pull Requests (#5, #6, #7), one by one; #5 and #6 are major versions of GitHub Actions: read their release notes first.
+  1. Review the Dependabot Pull Requests #6 (major version of a GitHub Action: read its release notes first) and #7, one by one. Re-run their CI on top of the CVE fix before merging.
   2. Phase 2: `auth-service`.
-- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job requires updating the "Protect main" ruleset on GitHub.
+- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job requires updating the "Protect main" ruleset on GitHub. On each Dependabot PR for the Python base image, check whether the temporary `apt-get` step of `services/hello-service/Dockerfile` can be removed: run `docker run --rm <new image> dpkg-query -W passwd login.defs`; remove the step once both are at least `1:4.17.5-0+deb13u1`.
 
 ## Working with the user
 
