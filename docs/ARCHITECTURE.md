@@ -246,9 +246,14 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 | `concurrency` | Annule l'ancien run quand un nouveau commit arrive sur la même branche. |
 | `jobs:` → `hello-service` | Un *job* = une suite d'étapes sur une machine (`runs-on: ubuntu-latest`). Plus tard, un job par service. |
 | `defaults.run.working-directory` | Toutes les commandes tournent dans `services/hello-service`. |
-| `uses: actions/checkout@<SHA> # v5.1.0` | Une *action* = un module réutilisable. Celle-ci télécharge le code du dépôt. `persist-credentials: false` évite de laisser le jeton GitHub sur le disque. |
-| `uses: actions/setup-python@<SHA> # v6.3.0` | Installe Python 3.14 (comme dans le Dockerfile) et garde les téléchargements pip en cache. |
+| `uses: actions/checkout@<SHA> # vX.Y.Z` | Une *action* = un module réutilisable. Celle-ci télécharge le code du dépôt. `persist-credentials: false` évite de laisser le jeton GitHub sur le disque. |
+| `uses: actions/setup-python@<SHA> # vX.Y.Z` | Installe Python 3.14 (comme dans le Dockerfile) et garde les téléchargements pip en cache. |
 | `run: ...` | Les mêmes commandes qu'en local : `pip install`, `ruff check`, `ruff format --check`, `mypy`, `pytest --cov`. |
+
+**Pourquoi un SHA et pas `@v7` ?** Une étiquette comme `v7` peut être déplacée vers un autre code, par exemple par un
+pirate. Un SHA désigne toujours exactement le même code. Il garantit que le code **ne change pas**, pas qu'il est
+**sans danger** : on lit les notes de version avant d'en accepter un nouveau. Le numéro de version est en commentaire
+pour les humains ; Dependabot met à jour les deux.
 
 **Pourquoi `ruff format --check` et pas `ruff format` ?** En CI on ne modifie pas le code : on vérifie seulement.
 `--check` échoue si un fichier n'est pas bien formaté, et c'est au développeur de corriger en local.
@@ -258,6 +263,11 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 `cron: "33 2 * * *"` relance toute la CI chaque jour à 02:33 UTC, même si personne ne touche au code. Une faille peut
 être **découverte demain** dans un paquet qu'on utilise déjà : Trivy et pip-audit consultent à chaque fois une liste à
 jour. GitHub ne lance les tâches programmées que depuis `main`.
+
+**Une CI verte n'est vraie qu'au moment où elle a tourné.** Exemple vécu : la PR #5 était verte la veille, mais `main` est
+devenue rouge juste après la fusion. La PR n'y était pour rien : entre-temps, Trivy connaissait une nouvelle faille de
+l'image de base (CVE-2026-150246, corrigée par la PR #9). Pour une PR qui attend depuis un moment, relancer la CI avec
+`gh pr update-branch` avant de fusionner.
 
 ### Outils de sécurité dans la CI
 
@@ -441,12 +451,14 @@ pour le propriétaire :
 
 - **Les noms comptent :** GitHub reconnaît un contrôle par son nom exact. Renommer un job de la CI oblige à modifier la
   règle, sinon les PR attendent sans fin un contrôle qui n'existe plus.
-- **`.github/dependabot.yml` n'est pas obligatoire :** ce contrôle n'apparaît que si la PR modifie ce fichier ; il
-  bloquerait toutes les autres.
+- **`.github/dependabot.yml` n'est pas obligatoire :** ce contrôle de Dependabot n'apparaît que sur certaines PR (par
+  exemple la #6) ; il bloquerait toutes les autres.
 - **Trois contrôles CodeQL :** `CodeQL (python)` et `CodeQL (actions)` prouvent que l'analyse a tourné ; `CodeQL` donne
   son résultat.
 - **Une PR n'a pas besoin d'être à jour avec `main`** pour être fusionnée : plus simple à une personne, et la CI tourne de
   nouveau sur `main` après la fusion.
+- **Protection testée le 2026-12-16 :** fusion de la PR #9 demandée avant la fin de la CI, et refusée par GitHub
+  (`Repository rule violations found`). Une fois les 8 contrôles verts, la fusion a été acceptée.
 
 ## Hook pre-commit : `.pre-commit-config.yaml` (SEC-5)
 
