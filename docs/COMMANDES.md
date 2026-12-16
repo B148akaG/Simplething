@@ -197,6 +197,9 @@ Détail de la commande `docker run` :
 | `gh pr edit 4 --base main` | Change la branche visée par la PR #4. |
 | `gh pr diff 4 --name-only` | Liste les fichiers modifiés par la PR #4. |
 | `gh pr merge 2 --merge` | Fusionne la PR #2 en gardant ses commits (*merge commit*). Peut ne rien afficher : vérifier avec `gh pr view 2 --json state`. |
+| `gh pr update-branch 6` | Ajoute le `main` actuel à la branche de la PR #6, ce qui relance la CI. Utile si ses contrôles verts sont anciens. |
+| `gh run list --branch main --limit 2` | Les 2 derniers runs de la CI sur `main`. Après une fusion, attendre `completed success` pour `CI` et `CodeQL`. |
+| `gh run view <numéro> --log-failed` | Affiche seulement les logs des étapes en échec d'un run (numéro donné par `gh run list`). |
 | `git push origin --delete branche` | Supprime une branche sur GitHub. À faire une fois la PR fusionnée. |
 | `gh pr close 3 --delete-branch` | Ferme la PR #3 et supprime sa branche, sur GitHub et en local. |
 | `git branch -a` | Liste les branches locales **et** les copies locales des branches distantes (`remotes/origin/...`). |
@@ -217,6 +220,8 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 >   Les commits déjà poussés gardent l'ancienne adresse : elle est déjà publique.
 > - Dans un Codespace, `/etc/gitconfig` contient l'e-mail personnel, et `~/.gitconfig` n'existe que dans **ce**
 >   Codespace. Dans un nouveau Codespace, vérifier `git config user.email` avant le premier commit.
+> - `GraphQL: Repository rule violations found` après `gh pr merge` : la protection de `main` refuse la fusion, par
+>   exemple parce que la CI n'est pas finie. Attendre les 8 contrôles verts (`gh pr checks --watch`), puis recommencer.
 > - Un push sur une branche quelconque ne lance **pas** la CI : elle ne se déclenche que sur les PR et sur `main`.
 > - Après `gh pr close --delete-branch`, `git branch -a` peut encore afficher `remotes/origin/demo/gitleaks` :
 >   c'est une **copie locale périmée**. `git fetch --prune` la supprime.
