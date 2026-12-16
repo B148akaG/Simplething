@@ -106,6 +106,8 @@ Lire le résultat de pytest :
 | `docker run --rm hello-service id` | Crée un conteneur à partir de l'image, mais lance `id` à la place du `CMD` : affiche l'utilisateur courant. `--rm` supprime le conteneur une fois terminé. |
 | `docker run --rm -d -p 8000:8000 --name hello hello-service` | Lance le serveur en arrière-plan (`-d`, *detached*). `-p 8000:8000` = port 8000 de ma machine → port 8000 du conteneur. `--name` lui donne un nom pratique. Affiche l'identifiant (ID) du conteneur créé. |
 | `curl http://localhost:8000/health` | Envoie une requête HTTP GET et affiche la réponse. Ajouter `-s` (*silent*) pour masquer le tableau de progression. |
+| `docker pull python:3.14-slim` | Télécharge la dernière version de l'image Python de base. |
+| `docker run --rm python:3.14-slim dpkg-query -W passwd login.defs` | Affiche la version de ces deux paquets Debian dans l'image. À comparer avec la colonne « Fixed Version » de Trivy pour savoir si l'image est corrigée. |
 | `docker ps` | Liste les conteneurs en cours d'exécution. |
 | `docker logs hello` | Affiche ce que le conteneur a écrit (logs d'uvicorn). |
 | `docker stop hello` | Arrête le conteneur (et le supprime, grâce au `--rm`). |
