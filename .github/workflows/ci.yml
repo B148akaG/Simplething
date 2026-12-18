@@ -70,15 +70,24 @@ jobs:
       - name: Security scan of the code (Bandit)
         run: bandit -c pyproject.toml -r .
 
-  hello-service:
-    name: hello-service (types, tests, dependencies)
+  # One job per service: the "matrix" runs the same steps once for each name in the list,
+  # and ${{ matrix.service }} is replaced by that name. A new service = one new line in the list.
+  # The job name is also the name of the required check in the "Protect main" ruleset (SEC-10).
+  service-checks:
+    name: ${{ matrix.service }} (types, tests, dependencies)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    strategy:
+      # If one service fails, still check the others (we want every result).
+      fail-fast: false
+      matrix:
+        service: [hello-service, auth-service]
 
     # Every "run:" command below runs inside the service folder.
     defaults:
       run:
-        working-directory: services/hello-service
+        working-directory: services/${{ matrix.service }}
 
     steps:
       # 1. Download the repository code onto the CI machine.
@@ -94,7 +103,7 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-          cache-dependency-path: services/hello-service/requirements-dev.txt
+          cache-dependency-path: services/${{ matrix.service }}/requirements-dev.txt
 
       # 3. Install the service + development tools (pytest, ruff, mypy...).
       #    pip itself is upgraded first: an old pip has known vulnerabilities (found by pip-audit).
@@ -150,9 +159,15 @@ jobs:
   # including what comes from the base image (Debian packages, Python, pip...).
   # pip-audit only sees the CI machine's Python packages; Trivy sees what goes to production.
   image-scan:
-    name: image scan (Trivy)
+    name: image scan (Trivy, ${{ matrix.service }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    # Same idea as service-checks: one scan per service image.
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [hello-service, auth-service]
 
     steps:
       - name: Check out code
@@ -162,13 +177,13 @@ jobs:
 
       # 1. Build the image exactly like in production, from the service's Dockerfile.
       - name: Build the image
-        run: docker build -t hello-service:ci services/hello-service
+        run: docker build -t "${{ matrix.service }}:ci" "services/${{ matrix.service }}"
 
       # 2. Export the image to a file (.tar archive) that Trivy can read.
       #    Alternative would be to give Trivy access to the Docker socket (/var/run/docker.sock),
       #    but that socket = full control of Docker on the machine: we avoid it (least privilege).
       - name: Export the image to a file
-        run: docker save hello-service:ci -o image.tar
+        run: docker save "${{ matrix.service }}:ci" -o image.tar
 
       # 3. Blocking scan: the job is RED if Trivy finds a HIGH or CRITICAL vulnerability
       #    that HAS a fix (a newer version exists): we can and must act on those.

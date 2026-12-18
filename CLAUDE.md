@@ -10,12 +10,10 @@ Simplething is a **learning project**: a small task-manager REST API (API only, 
 
 Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
 
-- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10, documented in PR #8): Pull Request and 8 green checks required. Dependabot PRs #5 and #6 merged; CVE-2026-150246 fixed in the `hello-service` image (PR #9).
-- **In progress:** nothing, once the documentation branch `docs/after-cve-fix` is merged.
-- **Next:**
-  1. Review the Dependabot Pull Request #7 (`fastapi`, `uvicorn`, `httpx2`): read the release notes, then re-run its CI on top of the CVE fix (`gh pr update-branch 7`) before merging.
-  2. Phase 2: `auth-service`.
-- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job requires updating the "Protect main" ruleset on GitHub. On each Dependabot PR for the Python base image, check whether the temporary `apt-get` step of `services/hello-service/Dockerfile` can be removed: run `docker run --rm <new image> dpkg-query -W passwd login.defs`; remove the step once both are at least `1:4.17.5-0+deb13u1`.
+- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10, documented in PR #8): Pull Request and green checks required. Dependabot PRs #5, #6 and #7 merged; CVE-2026-150246 fixed in the `hello-service` image (PR #9).
+- **In progress:** phase 2, step 1 of 3, branch `feat/auth-service-skeleton`: `auth-service` skeleton (`GET /health`, tests, Dockerfile, same dependencies as `hello-service`). The CI service job and the Trivy job became a matrix over `[hello-service, auth-service]`, so the "Protect main" ruleset must require `hello-service (types, tests, dependencies)`, `auth-service (types, tests, dependencies)`, `image scan (Trivy, hello-service)` and `image scan (Trivy, auth-service)` instead of `image scan (Trivy)`.
+- **Next:** phase 2, step 2: `POST /auth/register` (US-1, SEC-1: password hashing, database); step 3: `POST /auth/login` (US-2, SEC-2: expiring signed JWT). Both need new dependencies: ask first.
+- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job, or adding a service to the CI matrix, requires updating the "Protect main" ruleset on GitHub. On each Dependabot PR for the Python base image, check whether the temporary `apt-get` step of each `services/*/Dockerfile` can be removed: run `docker run --rm <new image> dpkg-query -W passwd login.defs`; remove the step once both are at least `1:4.17.5-0+deb13u1`.
 
 ## Working with the user
 
@@ -54,9 +52,9 @@ ruff (lint/format), mypy, pytest + pytest-cov (≥ 80% coverage), Bandit, CodeQL
 
 ## Commands
 
-A new Codespace is set up by `.devcontainer/` (tools, hello-service venv, gitleaks hook). To redo the project setup by hand, from the root: `bash .devcontainer/setup.sh`.
+A new Codespace is set up by `.devcontainer/` (tools, one venv per service, gitleaks hook). To redo the project setup by hand, from the root: `bash .devcontainer/setup.sh`.
 
-One virtual environment per service, not committed. From `services/hello-service/`:
+One virtual environment per service, not committed. From `services/<service>/` (`hello-service`, `auth-service`):
 
 ```bash
 python3 -m venv .venv                                              # create it (once)

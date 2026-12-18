@@ -25,6 +25,8 @@ Simplething/
 │   ├── RESSOURCES.md       liens pour se former
 │   └── ARCHITECTURE.md     ce fichier
 └── services/
+    ├── auth-service/       phase 2 : inscription et connexion (US-1, US-2) ; pour l'instant, le squelette
+    │                       (GET /health), même organisation que hello-service ci-dessous
     └── hello-service/      phase 1 : un service minimal pour mettre en place la CI
         ├── pyproject.toml
         ├── requirements.in / .txt       dépendances de production (liste / verrouillage)
@@ -70,7 +72,7 @@ réinstaller à la main Claude Code, le venv et le hook (c'est arrivé après la
 | `devcontainer.json` | La recette : image de base, *features*, utilisateur, script à lancer. Du JSON avec commentaires `//`. |
 | `devcontainer-lock.json` | Les empreintes SHA-256 des features. Généré, ne pas modifier à la main (même idée que `requirements.txt`). |
 | `requirements.in` / `.txt` | Les outils du Codespace, `pre-commit` et `pip-tools` : liste écrite à la main / verrouillage généré, avec empreintes. |
-| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de `hello-service`, venv des outils (`.devcontainer/.venv`), hook gitleaks. Peut être relancé sans risque. |
+| `setup.sh` | Lancé une fois à la création (`postCreateCommand`) : venv de chaque service (boucle sur `services/*/`), venv des outils (`.devcontainer/.venv`), hook gitleaks. Peut être relancé sans risque. |
 
 Une **feature** est un bloc d'installation prêt à l'emploi, ajouté par-dessus l'image. Elles viennent de `ghcr.io`
 (*GitHub Container Registry*), un entrepôt public comme Docker Hub, géré par GitHub.
@@ -244,8 +246,10 @@ GitHub trouve tout seul les fichiers du dossier `.github/workflows/`.
 | `on:` | Les événements qui déclenchent le workflow : PR, push sur `main`, et tous les jours (`schedule`, voir plus bas). |
 | `permissions: contents: read` | **Moindre privilège** : le jeton du workflow peut seulement lire le code. Si une action utilisée était piégée, elle ne pourrait rien modifier. |
 | `concurrency` | Annule l'ancien run quand un nouveau commit arrive sur la même branche. |
-| `jobs:` → `hello-service` | Un *job* = une suite d'étapes sur une machine (`runs-on: ubuntu-latest`). Plus tard, un job par service. |
-| `defaults.run.working-directory` | Toutes les commandes tournent dans `services/hello-service`. |
+| `jobs:` → `service-checks` | Un *job* = une suite d'étapes sur une machine (`runs-on: ubuntu-latest`). |
+| `strategy.matrix.service` | Une **matrice** : le même job est lancé une fois par service de la liste (`hello-service`, `auth-service`), en parallèle. `${{ matrix.service }}` est remplacé par le nom du service. Nouveau service = une ligne de plus dans la liste. Le job `image-scan` (Trivy) utilise la même liste. |
+| `fail-fast: false` | Si un service échoue, les autres sont quand même vérifiés : on voit tous les résultats. |
+| `defaults.run.working-directory` | Toutes les commandes tournent dans `services/<service>`. |
 | `uses: actions/checkout@<SHA> # vX.Y.Z` | Une *action* = un module réutilisable. Celle-ci télécharge le code du dépôt. `persist-credentials: false` évite de laisser le jeton GitHub sur le disque. |
 | `uses: actions/setup-python@<SHA> # vX.Y.Z` | Installe Python 3.14 (comme dans le Dockerfile) et garde les téléchargements pip en cache. |
 | `run: ...` | Les mêmes commandes qu'en local : `pip install`, `ruff check`, `ruff format --check`, `mypy`, `pytest --cov`. |
@@ -290,7 +294,12 @@ service (auth, tasks…) est vérifié automatiquement, sans risque d'oublier de
 | `ruff check .` / `ruff format --check .` | Pour chaque fichier, ruff prend le `pyproject.toml` **le plus proche** : chaque service garde ses règles. Il ignore ce que liste `.gitignore` (`.venv/`…). Il vérifie aussi les blocs de code Python dans les fichiers Markdown. |
 | `bandit -c pyproject.toml -r .` | Bandit ne lit **pas** `.gitignore` : la config racine exclut `.venv` (4 273 alertes venant des bibliothèques installées) et `.git`. |
 
-Le job `hello-service` ne garde que ce qui a besoin des bibliothèques du service : mypy, pytest, pip-audit.
+Le job `service-checks` (un par service) ne garde que ce qui a besoin des bibliothèques du service : mypy, pytest, pip-audit.
+
+**Nom d'un job = nom du contrôle exigé.** La règle « Protect main » sur GitHub exige des contrôles par leur **nom**
+(par ex. `auth-service (types, tests, dependencies)`). Renommer un job, ou en ajouter un qu'on veut rendre
+obligatoire, demande de mettre à jour cette règle. Sinon, une PR reste bloquée en attendant un contrôle qui ne
+viendra jamais.
 
 **Pourquoi ne pas scanner seulement les fichiers modifiés ?** Une nouvelle règle, une nouvelle version d'outil ou
 un changement de config peut révéler un problème dans un fichier **non modifié** ; un changement dans un fichier
@@ -362,8 +371,8 @@ produit fini, y compris ce qui vient de l'image de base (paquets Debian, Python,
 
 | Étape | Rôle |
 |-------|------|
-| `docker build -t hello-service:ci services/hello-service` | Construit l'image comme en production. |
-| `docker save hello-service:ci -o image.tar` | Exporte l'image dans un fichier. Trivy lit ce fichier : on ne lui donne **pas** le socket Docker (`/var/run/docker.sock`), qui donne le contrôle total de Docker sur la machine (moindre privilège). |
+| `docker build -t "<service>:ci" "services/<service>"` | Construit l'image comme en production (une fois par service de la matrice). |
+| `docker save "<service>:ci" -o image.tar` | Exporte l'image dans un fichier. Trivy lit ce fichier : on ne lui donne **pas** le socket Docker (`/var/run/docker.sock`), qui donne le contrôle total de Docker sur la machine (moindre privilège). |
 | Scan bloquant : `--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` | Job **rouge** si une faille grave **qui a un correctif** est trouvée : on peut et on doit agir. |
 | Rapport d'information : `if: always()` + `::warning::` | Les failles HIGH/CRITICAL **avec ou sans** correctif. Ne bloque jamais : si Trivy trouve quelque chose, la commande affiche un **avertissement jaune** (annotation GitHub) visible sur la page du run sans ouvrir les logs. Les MEDIUM/LOW sont laissées de côté (trop de bruit pour l'instant). |
 
