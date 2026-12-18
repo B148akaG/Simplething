@@ -39,6 +39,11 @@ RUN pip install --require-hashes --no-cache-dir -r requirements.txt && pip unins
 # Files stay owned by root: appuser can read the code but not modify it.
 COPY app/ ./app/
 
+# Folder for the SQLite database file: the only place appuser may write (the code stays read-only).
+# Temporary: from phase 4 the data lives in PostgreSQL, in its own container.
+RUN mkdir /app/data && chown appuser:appuser /app/data
+ENV DATABASE_URL=sqlite:////app/data/auth.db
+
 # From here on, everything runs as appuser instead of root (SEC: containers run as non-root).
 # Must come after pip install, which needs root to write into Python's system folders.
 # If an attacker breaks into the app, they only get a user with no rights.

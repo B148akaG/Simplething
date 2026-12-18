@@ -167,6 +167,7 @@ Each phase = one or more small Pull Requests, reviewed before merge.
 | 2026-11-26 | Python 3.14 instead of 3.13: same version as the Codespace, CI and Docker |
 | 2026-12-11 | Add OpenTelemetry as phase 5, once several services talk to each other; notification-service moves to phase 6 |
 | 2026-12-15 | Dev environment described in `.devcontainer/`, so a new Codespace installs its tools by itself. The Claude Code login stays manual: no long-lived token stored |
+| 2026-12-18 | auth-service: Argon2id (`argon2-cffi`) for passwords, SQLAlchemy with SQLite first (PostgreSQL driver in phase 4), `email-validator`. Licenses Unlicense and MIT-0 allowed in CI: more permissive than MIT |
 
 ## Glossary
 
