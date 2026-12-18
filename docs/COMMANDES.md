@@ -53,7 +53,8 @@ Le nom suit le modèle `catégorie/sujet`.
 
 ## Python : environnement virtuel et dépendances
 
-À lancer depuis `services/hello-service/`.
+À lancer depuis le dossier du service : `services/hello-service/` ou `services/auth-service/`. Chaque service a son
+propre `.venv` : les commandes sont les mêmes, seul le dossier change.
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
@@ -397,4 +398,7 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 >   du nôtre. Sans danger : ça marche encore, et les versions sont verrouillées. Ne pas le masquer.
 > - Dependabot : l'écosystème s'écrit `devcontainers`, avec un `s`. Sans lui, le YAML est valide mais Dependabot refuse la
 >   configuration (contrôle `.github/dependabot.yml` de la PR) : un fichier bien écrit n'est pas forcément un fichier juste.
+> - Pylance (VS Code) souligne `import fastapi` : « Impossible de résoudre l'importation ». VS Code utilise un autre
+>   Python que le `.venv` du service. Le code est bon (pytest et mypy passent). Corriger : *Python: Select Interpreter*
+>   → `services/<service>/.venv/bin/python`.
 > - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.

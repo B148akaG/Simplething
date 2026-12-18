@@ -9,11 +9,14 @@ set -euo pipefail
 # Go to the repository root, wherever the script is started from.
 cd "$(dirname "$0")/.."
 
-# --- 1. hello-service: virtual environment and development dependencies ---
-python3 -m venv services/hello-service/.venv
+# --- 1. Each service: its own virtual environment and development dependencies ---
+# Loops over every folder in services/: a new service is set up without editing this script.
+for service in services/*/; do
+  python3 -m venv "${service}.venv"
 
-# --require-hashes: refuse any package whose fingerprint doesn't match the lock file (SEC-6).
-services/hello-service/.venv/bin/python -m pip install --require-hashes -r services/hello-service/requirements-dev.txt
+  # --require-hashes: refuse any package whose fingerprint doesn't match the lock file (SEC-6).
+  "${service}.venv/bin/python" -m pip install --require-hashes -r "${service}requirements-dev.txt"
+done
 
 # --- 2. Tools for the whole repository (pre-commit, pip-tools), in their own venv ---
 python3 -m venv .devcontainer/.venv
