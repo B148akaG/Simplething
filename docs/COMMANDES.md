@@ -106,6 +106,8 @@ Lire le résultat de pytest :
 | `docker run --rm hello-service id` | Crée un conteneur à partir de l'image, mais lance `id` à la place du `CMD` : affiche l'utilisateur courant. `--rm` supprime le conteneur une fois terminé. |
 | `docker run --rm -d -p 8000:8000 --name hello hello-service` | Lance le serveur en arrière-plan (`-d`, *detached*). `-p 8000:8000` = port 8000 de ma machine → port 8000 du conteneur. `--name` lui donne un nom pratique. Affiche l'identifiant (ID) du conteneur créé. |
 | `curl http://localhost:8000/health` | Envoie une requête HTTP GET et affiche la réponse. Ajouter `-s` (*silent*) pour masquer le tableau de progression. |
+| `docker pull python:3.14-slim` | Télécharge la dernière version de l'image Python de base. |
+| `docker run --rm python:3.14-slim dpkg-query -W passwd login.defs` | Affiche la version de ces deux paquets Debian dans l'image. À comparer avec la colonne « Fixed Version » de Trivy pour savoir si l'image est corrigée. |
 | `docker ps` | Liste les conteneurs en cours d'exécution. |
 | `docker logs hello` | Affiche ce que le conteneur a écrit (logs d'uvicorn). |
 | `docker stop hello` | Arrête le conteneur (et le supprime, grâce au `--rm`). |
@@ -191,6 +193,14 @@ Détail de la commande `docker run` :
 | `git push -u origin demo/gitleaks` | Envoie une nouvelle branche sur GitHub. `-u` la lie à la branche distante pour les prochains `push`/`pull`. |
 | `gh pr create --draft --base X --head Y --title "…" --body "…"` | Ouvre une PR en brouillon : `--head` propose le code, `--base` le recevrait. Une base autre que `main` permet une PR qui ne montre qu'un petit changement. |
 | `gh pr checks --watch` | Sans numéro : suit les checks de la PR de la branche courante. |
+| `gh pr ready 2` | Sort la PR #2 du mode brouillon. |
+| `gh pr edit 4 --base main` | Change la branche visée par la PR #4. |
+| `gh pr diff 4 --name-only` | Liste les fichiers modifiés par la PR #4. |
+| `gh pr merge 2 --merge` | Fusionne la PR #2 en gardant ses commits (*merge commit*). Peut ne rien afficher : vérifier avec `gh pr view 2 --json state`. |
+| `gh pr update-branch 6` | Ajoute le `main` actuel à la branche de la PR #6, ce qui relance la CI. Utile si ses contrôles verts sont anciens. |
+| `gh run list --branch main --limit 2` | Les 2 derniers runs de la CI sur `main`. Après une fusion, attendre `completed success` pour `CI` et `CodeQL`. |
+| `gh run view <numéro> --log-failed` | Affiche seulement les logs des étapes en échec d'un run (numéro donné par `gh run list`). |
+| `git push origin --delete branche` | Supprime une branche sur GitHub. À faire une fois la PR fusionnée. |
 | `gh pr close 3 --delete-branch` | Ferme la PR #3 et supprime sa branche, sur GitHub et en local. |
 | `git branch -a` | Liste les branches locales **et** les copies locales des branches distantes (`remotes/origin/...`). |
 | `git ls-remote --heads origin` | Demande **à GitHub** les branches qui existent vraiment en ce moment. |
@@ -210,6 +220,8 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 >   Les commits déjà poussés gardent l'ancienne adresse : elle est déjà publique.
 > - Dans un Codespace, `/etc/gitconfig` contient l'e-mail personnel, et `~/.gitconfig` n'existe que dans **ce**
 >   Codespace. Dans un nouveau Codespace, vérifier `git config user.email` avant le premier commit.
+> - `GraphQL: Repository rule violations found` après `gh pr merge` : la protection de `main` refuse la fusion, par
+>   exemple parce que la CI n'est pas finie. Attendre les 8 contrôles verts (`gh pr checks --watch`), puis recommencer.
 > - Un push sur une branche quelconque ne lance **pas** la CI : elle ne se déclenche que sur les PR et sur `main`.
 > - Après `gh pr close --delete-branch`, `git branch -a` peut encore afficher `remotes/origin/demo/gitleaks` :
 >   c'est une **copie locale périmée**. `git fetch --prune` la supprime.
@@ -219,8 +231,8 @@ Ordre de priorité des réglages Git, du plus faible au plus fort : système (`/
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `pipx install pre-commit` | Installe un **outil en ligne de commande** dans son propre venv dédié, et place un raccourci dans un dossier du `PATH` : utilisable partout, sans conflit de dépendances. |
-| `pre-commit --version` | Vérifie l'installation. |
+| `pipx install X` | Installe un **outil en ligne de commande** dans son propre venv dédié, et place un raccourci dans un dossier du `PATH` : utilisable partout, sans conflit de dépendances. |
+| `pre-commit --version` | Vérifie l'installation (faite par `.devcontainer/setup.sh`). |
 | `pre-commit validate-config` | Vérifie que `.pre-commit-config.yaml` est valide. Aucun message = valide. |
 | `pre-commit install` | Active le hook dans **ce** repo : écrit `.git/hooks/pre-commit`. À faire une fois par repo et par machine. |
 | `pre-commit run --all-files` | Lance les hooks à la main sur tous les fichiers, sans commit. La 1re fois, télécharge et compile les outils (cache dans `~/.cache/pre-commit/`). |
@@ -242,20 +254,23 @@ Règle : une **bibliothèque** dont le code a besoin → pip dans le venv du pro
 repo → pipx (ou `uv tool install`, équivalent plus récent). L'interpréteur Python reste partagé : s'il change,
 `pipx reinstall-all` reconstruit les outils.
 
+Dans ce repo, `pre-commit` et `pip-tools` ne passent plus par pipx : `setup.sh` fait la même chose à la main (un venv et
+des raccourcis dans `~/.local/bin`), pour vérifier les empreintes et laisser Dependabot proposer les mises à jour.
+
 **Le `PATH` et les venvs :** le shell cherche une commande dans les dossiers du `PATH`, dans l'ordre, et prend la
 première trouvée. `/usr/local/py-utils/bin` (outils pipx de l'image Codespace) est dans le `PATH` ;
 `services/hello-service/.venv/bin` ne l'est pas, d'où `.venv/bin/bandit`. `source .venv/bin/activate` ajoute
 simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enlève.
 
 > ⚠️ Pièges rencontrés :
-> - L'image Codespace contient déjà `bandit`, `mypy`, `pytest`… (installés par pipx, version inconnue). Taper `bandit`
+> - L'image Codespace par défaut contient déjà `bandit`, `mypy`, `pytest`… (installés par pipx, version inconnue). Taper `bandit`
 >   lance **celui de l'image**, pas celui du venv (version épinglée, comme en CI). Toujours utiliser `.venv/bin/...`.
 > - Remplir un TODO en **décommentant** une ligne d'explication au lieu d'écrire la valeur après `id:` : la ligne
 >   devient du YAML invalide et `id:` reste vide.
 > - YAML : `v8.30.1` est lu comme du texte sans guillemets, mais `1.10` serait lu comme le nombre `1.1`.
 >   Dans le doute, mettre des guillemets.
-> - pipx, pre-commit et le hook n'existent que dans **ce** Codespace : dans un nouveau, refaire
->   `pipx install pre-commit` puis `pre-commit install`.
+> - pre-commit et le hook n'existent que dans **ce** Codespace. Dans un nouveau, `.devcontainer/setup.sh` les
+>   réinstalle automatiquement (voir « Codespace : la recette `.devcontainer/` »).
 
 ## Images Docker : Trivy (SEC-7)
 
@@ -313,10 +328,10 @@ simplement `.venv/bin` en tête du `PATH` pour ce terminal ; `deactivate` l'enl�
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
-| `pipx install pip-tools` | Installe `pip-compile` (à refaire dans un nouveau Codespace). |
 | `pip-compile --generate-hashes --strip-extras requirements.in` | Génère `requirements.txt` : toutes les dépendances, avec versions et empreintes. Depuis `services/hello-service/`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in` | Pareil pour les outils de développement. À lancer **après** la commande précédente, car il reprend les versions de `requirements.txt`. |
 | `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in` | Pareil pour les outils de tout le repo. Depuis la **racine**. |
+| `pip-compile --allow-unsafe --generate-hashes --strip-extras requirements.in` | Pareil pour les outils du Codespace. Depuis **`.devcontainer/`**. |
 | `services/hello-service/.venv/bin/python -m pip install --require-hashes -r services/hello-service/requirements-dev.txt` | Aligne le venv local sur les versions verrouillées. Depuis la racine. |
 | `code -g fichier:16` | Ouvre un fichier dans l'éditeur, à la ligne 16. |
 
@@ -351,3 +366,35 @@ Résultat : `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES`, avec `Expected` (l'
 > - `A new release of pip is available` juste après une mise à jour de pip : le message vient de l'**ancien** pip, qui
 >   tournait encore.
 > - `dependency-review` rouge avec `Forbidden` : le graphe de dépendances est désactivé dans les réglages GitHub.
+
+## Codespace : la recette `.devcontainer/`
+
+| Commande | Ce qu'elle fait |
+|----------|-----------------|
+| `bash .devcontainer/setup.sh` | Prépare le projet : venvs, pre-commit, pip-tools, hook. Lancé tout seul dans un nouveau Codespace ; peut être relancé à la main. Depuis la racine. |
+| `ln -sf cible raccourci` | Crée un raccourci (lien symbolique, `-s`) vers un fichier ; `-f` remplace le raccourci s'il existe déjà. |
+| `bash -n script.sh` | Vérifie la **syntaxe** d'un script sans l'exécuter. Aucun message = correct. Ne vérifie pas que les chemins existent. |
+| `grep -rn "texte" dossier` | Cherche un texte dans tous les fichiers d'un dossier (`-r`), avec les numéros de ligne (`-n`). |
+| `git switch -c ma-branche` | Crée une branche et s'y place (`-c` = *create*). |
+| `sudo commande` | Exécute la commande avec les droits de **root**. Toujours comprendre la commande avant. |
+| `rm -rf dossier` | Supprime un dossier et son contenu (`-r`), sans confirmation (`-f`). **Définitif** : vérifier le chemin avant. |
+| `docker rm -f conteneur` | Arrête et supprime un conteneur, même s'il tourne. |
+
+**Dans un nouveau Codespace :**
+
+1. Attendre la fin de l'installation (quelques minutes).
+2. Lancer `claude` et se connecter. Si le navigateur affiche une erreur `localhost` : copier l'URL affichée dans le
+   terminal, l'ouvrir dans le navigateur, puis coller le code obtenu dans le terminal.
+3. Vérifier `git config user.email` avant le premier commit (adresse `...@users.noreply.github.com`).
+
+**À la fin de chaque séance :** commit + push. Ce qui n'est pas poussé disparaît si le Codespace est supprimé.
+
+> ⚠️ Pièges rencontrés :
+> - Un `/` au début d'un chemin change tout : `/services/...` part de la racine de la **machine** (chemin absolu),
+>   `services/...` part du dossier courant (chemin relatif).
+> - Dans Claude Code, une commande doit commencer par `!` pour être exécutée ; sans `!`, c'est un message pour Claude.
+> - `DeprecationWarning: The opentelemetry._logs module is deprecated` pendant les tests : vient du code de FastAPI, pas
+>   du nôtre. Sans danger : ça marche encore, et les versions sont verrouillées. Ne pas le masquer.
+> - Dependabot : l'écosystème s'écrit `devcontainers`, avec un `s`. Sans lui, le YAML est valide mais Dependabot refuse la
+>   configuration (contrôle `.github/dependabot.yml` de la PR) : un fichier bien écrit n'est pas forcément un fichier juste.
+> - *Rebuild Container* efface la connexion à Claude Code, les conversations et sa mémoire.

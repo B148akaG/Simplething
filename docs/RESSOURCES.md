@@ -92,6 +92,15 @@ Un sujet par section ; on en ajoute au fur et à mesure.
 - [SPDX — liste officielle des licences](https://spdx.org/licenses/)
   Les identifiants (`MIT`, `Python-2.0.1`…) utilisés dans `allow-licenses`.
 
+Lire ce qui change dans une action GitHub avant de la mettre à jour :
+
+- [actions/checkout — notes de version](https://github.com/actions/checkout/releases)
+  Chercher ce qui est supprimé, bloqué ou renommé, dans toutes les versions entre la nôtre et la nouvelle.
+- [actions/setup-python — notes de version](https://github.com/actions/setup-python/releases)
+  Exemple : la v7.0.0 supprime l'option `pip-install` (annoncé sous « Enhancements », donc facile à rater).
+- [L'attaque de `tj-actions/changed-files` (mars 2025)](https://github.com/advisories/GHSA-mrrh-fwg8-r2c3)
+  Des étiquettes de version redirigées vers du code pirate : pourquoi on épingle les actions par SHA.
+
 ## Lancer la CI à heure fixe (cron)
 
 - [crontab.guru](https://crontab.guru/)
@@ -223,3 +232,14 @@ Un sujet par section ; on en ajoute au fur et à mesure.
   Exiger la relecture d'une personne précise quand certains fichiers sont modifiés.
 - [GitHub — Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions)
   Moindre privilège, actions tierces, pourquoi éviter `pull_request_target`.
+
+## Dev containers et Codespaces
+
+- [GitHub — Introduction aux dev containers](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers)
+  Comment GitHub utilise `.devcontainer/` pour construire un Codespace. À lire en premier.
+- [Référence de `devcontainer.json`](https://containers.dev/implementors/json_reference/)
+  Toutes les options possibles du fichier.
+- [Liste des features](https://containers.dev/features)
+  Les blocs prêts à l'emploi. N'importe qui peut en publier : regarder qui est l'auteur.
+- [Claude Code — Development containers](https://code.claude.com/docs/en/devcontainer)
+  Installer Claude Code dans un dev container, et ce qui est conservé ou non.

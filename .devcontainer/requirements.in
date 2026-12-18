@@ -1,0 +1,5 @@
+# Command-line tools installed in every Codespace by setup.sh. Not used by the services or by the CI.
+# Written here and not in setup.sh: Dependabot can read this file, but not a shell script.
+# Pinned versions; requirements.txt (generated) adds their dependencies and all the hashes (SEC-6).
+pre-commit==4.7.0
+pip-tools==7.7.0

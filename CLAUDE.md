@@ -6,12 +6,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Simplething is a **learning project**: a small task-manager REST API (API only, no UI) built as microservices, to learn Claude Code, application security, and microservice architecture. `docs/SPEC.md` is the source of truth (user stories `US-*`, security requirements `SEC-*`, roadmap phases); read it before starting any work and reference those IDs in code, tests and PRs.
 
-Current state: phase 1 (CI + security tooling on `services/hello-service`, a hello-world service) is in its last step: protecting `main` (SEC-10). Next is phase 2 (`auth-service`).
+## Current state
+
+Update this section before every commit: it is how a new session knows where we stopped. Check it against Git and the Pull Requests, which may have moved on.
+
+- **Done:** phase 1, merged into `main`: `hello-service`, CI and security tooling (PR #2), `.devcontainer/` and Dependabot (PR #4). `main` is protected (SEC-10, documented in PR #8): Pull Request and 8 green checks required. Dependabot PRs #5 and #6 merged; CVE-2026-150246 fixed in the `hello-service` image (PR #9).
+- **In progress:** nothing, once the documentation branch `docs/after-cve-fix` is merged.
+- **Next:**
+  1. Review the Dependabot Pull Request #7 (`fastapi`, `uvicorn`, `httpx2`): read the release notes, then re-run its CI on top of the CVE fix (`gh pr update-branch 7`) before merging.
+  2. Phase 2: `auth-service`.
+- **Manual upkeep:** the base image of `.devcontainer/devcontainer.json` is not updated by Dependabot. Renaming a CI job requires updating the "Protect main" ruleset on GitHub. On each Dependabot PR for the Python base image, check whether the temporary `apt-get` step of `services/hello-service/Dockerfile` can be removed: run `docker run --rm <new image> dpkg-query -W passwd login.defs`; remove the step once both are at least `1:4.17.5-0+deb13u1`.
 
 ## Working with the user
 
 The user is a beginner at coding and wants to understand each step, not just get results.
 - Work one roadmap step at a time; explain what changed and why in plain language, then wait for their OK before the next step.
+- Speak French with the user. `docs/ARCHITECTURE.md`, `docs/COMMANDES.md` and `docs/RESSOURCES.md` are in French; code comments, `docs/SPEC.md` and this file are in English.
+- Before running a command that may need the user's approval, explain in plain words what it does, what it changes or deletes, and the risk. Keep commands short and split by purpose. Avoid `sudo`; if it is really needed, say why and ask first.
+- Put the commands the user has to run, commented, in `~/commandes.sh` (outside the repo), so they can copy them. Always reuse this file: replace its content at each step, never create another one. The user runs the Git commands (branch, commit, push).
+- When creating new files, leave a few parts for the user to complete, with hints; then review their answers and test.
+- Update the relevant files in `docs/` and the "Current state" section above just before asking the user to commit.
 - Changes go through a branch + Pull Request; never commit directly to `main`.
 
 ## Stack
@@ -40,6 +54,8 @@ ruff (lint/format), mypy, pytest + pytest-cov (≥ 80% coverage), Bandit, CodeQL
 
 ## Commands
 
+A new Codespace is set up by `.devcontainer/` (tools, hello-service venv, gitleaks hook). To redo the project setup by hand, from the root: `bash .devcontainer/setup.sh`.
+
 One virtual environment per service, not committed. From `services/hello-service/`:
 
 ```bash
@@ -58,7 +74,7 @@ From the repository root (whole repo, as in CI):
 services/hello-service/.venv/bin/ruff check .
 services/hello-service/.venv/bin/ruff format --check .
 services/hello-service/.venv/bin/bandit -c pyproject.toml -r .
-pre-commit run --all-files                                         # gitleaks; run `pre-commit install` once per clone
+pre-commit run --all-files                                         # gitleaks; hook activated by .devcontainer/setup.sh
 docker build -t hello-service services/hello-service
 docker run --rm -p 8000:8000 hello-service                         # then GET http://localhost:8000/health
 ```
@@ -69,4 +85,5 @@ Dependencies: edit the `.in` file, never the generated `.txt`, then recompile (p
 pip-compile --generate-hashes --strip-extras requirements.in                          # in the service folder
 pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in       # in the service folder
 pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-tools.in     # at the root
+pip-compile --allow-unsafe --generate-hashes --strip-extras requirements.in           # in .devcontainer/
 ```
