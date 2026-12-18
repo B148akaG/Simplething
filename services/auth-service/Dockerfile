@@ -4,7 +4,7 @@
 # Base image: official Python, "slim" variant (fewer system packages = fewer vulnerabilities).
 # Pinned by digest: exact same content at every build, even if the 3.14-slim tag moves.
 # Dependabot proposes the new digest when the image is updated (security fixes included).
-FROM python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 
 # Don't write .pyc files, and print logs immediately (no buffering).
 ENV PYTHONDONTWRITEBYTECODE=1 \
