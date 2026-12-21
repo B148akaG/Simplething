@@ -25,8 +25,9 @@ Simplething/
 │   ├── RESSOURCES.md       liens pour se former
 │   └── ARCHITECTURE.md     ce fichier
 └── services/
-    ├── auth-service/       phase 2 : inscription et connexion (US-1, US-2) ; pour l'instant, le squelette
-    │                       (GET /health), même organisation que hello-service ci-dessous
+    ├── auth-service/       phase 2 : inscription et connexion (US-1, US-2), voir sa section plus bas
+    │   ├── app/            config.py, db.py, models.py, schemas.py, security.py, main.py
+    │   └── tests/          conftest.py, test_health.py, test_register.py
     └── hello-service/      phase 1 : un service minimal pour mettre en place la CI
         ├── pyproject.toml
         ├── requirements.in / .txt       dépendances de production (liste / verrouillage)
@@ -233,6 +234,168 @@ les droits de `appuser` : il ne peut pas modifier le système du conteneur ni in
 Comme `.gitignore`, mais pour Docker : la liste des fichiers que Docker n'envoie jamais dans la construction de
 l'image. On exclut `.venv/` (les bibliothèques sont réinstallées dans l'image), les caches, `tests/`, et surtout
 les fichiers `.env` (secrets, SEC-5), pour qu'un secret ne finisse jamais dans une image.
+
+## auth-service
+
+Même organisation que `hello-service` (pyproject, requirements, Dockerfile, tests). Ce service gère les comptes :
+pour l'instant l'inscription, `POST /auth/register` (US-1) ; la connexion (US-2) viendra à l'étape suivante.
+
+Le trajet d'une inscription : la requête arrive dans `main.py`, `schemas.py` vérifie les données, `security.py`
+calcule le hachage du mot de passe, `models.py` décrit la ligne à enregistrer et `db.py` fournit la connexion
+à la base.
+
+### Nouvelles dépendances (`requirements.in`)
+
+| Paquet | Rôle |
+|--------|------|
+| `argon2-cffi` | Hachage des mots de passe avec Argon2id (SEC-1). |
+| `sqlalchemy` | Accès à la base de données. Les valeurs sont envoyées **à part** du texte SQL : pas d'injection SQL possible. |
+| `email-validator` | Vérifie le format des adresses e-mail pour le type `EmailStr` de Pydantic (SEC-4). Pas de requête réseau. |
+
+Licences : `email-validator` est sous *Unlicense* et `cffi` (utilisé par `argon2-cffi`) sous *MIT-0*. Toutes
+deux sont encore plus permissives que MIT ; on les a ajoutées à `allow-licenses` dans la CI (journal des
+décisions de `docs/SPEC.md`, 2026-12-18).
+
+### `app/config.py`
+Les réglages lus dans les **variables d'environnement** (SEC-5). Pour l'instant un seul : `DATABASE_URL`, l'adresse
+de la base. Par défaut, un fichier SQLite `auth.db` dans le dossier courant (ignoré par Git grâce à `*.db`).
+En phase 4, ce sera une adresse PostgreSQL, qui contient un mot de passe : elle ne doit venir que de
+l'environnement, jamais du code.
+
+### `app/db.py`
+La connexion à la base.
+
+| Élément | Rôle |
+|---------|------|
+| `engine` | Le « moteur » qui gère les connexions. Créé une seule fois ; il ne se connecte vraiment qu'à la première requête. |
+| `_connect_args` | Option propre à SQLite (`check_same_thread`) : FastAPI peut utiliser la connexion depuis plusieurs fils d'exécution. |
+| `SessionLocal` | Une « fabrique » de sessions. Une session = une conversation avec la base (un lot de modifications). |
+| `class Base` | La classe parente de toutes les tables du service. |
+| `def get_db()` | Une **dépendance** FastAPI : donne à chaque requête sa propre session, fermée automatiquement à la fin. |
+
+**`yield` dans `get_db` :** la fonction ouvre la session, la **prête** à la route (`yield`), se met en pause
+pendant la requête, puis reprend pour la fermer (le `with`). Le type de retour `Iterator[Session]` dit à mypy
+« cette fonction donne des sessions une par une ».
+
+**Une session par requête :** deux requêtes simultanées ont chacune leur session et leur transaction. Un
+`rollback` (annulation) dans l'une ne touche pas l'autre.
+
+### `app/models.py`
+La table `users`. Seul `auth-service` la lit ou l'écrit (règle : une base par service).
+
+| Colonne | Rôle |
+|---------|------|
+| `id` | Identifiant, attribué par la base. |
+| `email` | `unique=True` : la base elle-même refuse un deuxième compte avec le même e-mail, même si deux requêtes arrivent en même temps. 320 = longueur maximale d'une adresse. |
+| `password_hash` | Le hachage Argon2id, **jamais** le mot de passe (SEC-1). |
+| `created_at` | Date de création, en UTC. |
+
+Pas de colonne `password_changed_at` pour l'instant. Elle servira plus tard à invalider les jetons émis avant
+un changement de mot de passe.
+
+### `app/schemas.py`
+La **forme** des données acceptées et renvoyées, vérifiée par Pydantic (SEC-4). FastAPI s'en sert aussi pour
+générer la documentation OpenAPI (`/docs`) : c'est l'approche *code-first* (le contrat est déduit du code).
+L'inverse, *spec-first*, consiste à écrire d'abord le contrat OpenAPI puis le code ; utile quand plusieurs équipes
+dépendent du contrat, mais il y a alors deux sources de vérité à garder d'accord.
+
+| Élément | Rôle |
+|---------|------|
+| `PASSWORD_MIN_LENGTH = 15`, `PASSWORD_MAX_LENGTH = 128` | Les limites de longueur du mot de passe (voir ci-dessous). |
+| `class RegisterRequest` | Le corps attendu par `POST /auth/register` : `email` et `password`. |
+| `extra="forbid"` | Tout champ inattendu est refusé (422). Protège de l'*assignation de masse* : un client qui enverrait `{"is_admin": true}`. |
+| `email: EmailStr` | Format vérifié par `email-validator`. |
+| `Field(min_length=..., max_length=...)` | Longueur du mot de passe vérifiée avant d'arriver dans notre code. |
+| `class UserPublic` | Ce que l'API renvoie : `id` et `email`, jamais le mot de passe ni son hachage. `from_attributes=True` permet de le construire à partir d'un objet `User`. |
+
+**Pourquoi 15 à 128 caractères ?** Recommandation NIST SP 800-63B rév. 4 :
+- au moins **15** caractères quand le mot de passe est le seul moyen de connexion (c'est notre cas) ;
+- **pas de règles de composition** (majuscule, chiffre, caractère spécial obligatoires) : elles poussent à des
+  mots de passe prévisibles comme `Motdepasse1!`. La longueur compte plus ;
+- accepter des mots de passe d'au moins **64** caractères (phrases de passe, gestionnaires de mots de passe).
+  128 laisse de la marge, tout en limitant le travail de hachage qu'un attaquant pourrait imposer au serveur
+  avec un texte énorme (déni de service).
+
+Pas encore fait : refuser les mots de passe déjà fuités (listes de mots de passe compromis), aussi recommandé
+par le NIST.
+
+**Les annotations de type** (`email: EmailStr`, `-> str`) : pour Python seul, elles ne changent rien à
+l'exécution, un peu comme des commentaires. Mais des outils les lisent : mypy et Pylance pour vérifier le code
+sans le lancer, et Pydantic **pendant** l'exécution, pour valider les données. Dans ce fichier, elles changent
+donc vraiment le comportement.
+
+### `app/security.py`
+Le hachage des mots de passe (SEC-1).
+
+| Élément | Rôle |
+|---------|------|
+| `_hasher = PasswordHasher()` | Argon2id avec les réglages par défaut de la bibliothèque, qui suivent la RFC 9106. |
+| `def hash_password(password)` | Renvoie le hachage à stocker à la place du mot de passe. |
+
+**Même mot de passe, hachages différents :** chaque hachage utilise un **sel** aléatoire. Deux utilisateurs avec
+le même mot de passe n'ont donc pas le même hachage en base.
+
+**Alors comment vérifier un mot de passe ?** Le résultat ressemble à
+`$argon2id$v=19$m=65536,t=3,p=4$<sel>$<hachage>` : il contient lui-même les réglages et le sel. Pour vérifier,
+on relit le sel, on recalcule le hachage du mot de passe saisi et on compare (ce sera l'étape de connexion).
+
+### `app/main.py`
+
+| Élément | Rôle |
+|---------|------|
+| `lifespan` | Code lancé au démarrage du serveur (avant le `yield`) et à l'arrêt (après). Ici : crée les tables si elles n'existent pas. Plus tard, un outil de migration (Alembic) le remplacera. Type de retour `AsyncGenerator[None]` (l'ancien `AsyncIterator` faisait râler Pylance). |
+| `POST /auth/register` | Met l'e-mail en minuscules (`Alice@Example.com` = `alice@example.com`), hache le mot de passe, enregistre. Répond `201` avec `UserPublic`. |
+| `except IntegrityError` | La contrainte `unique` a refusé l'e-mail : on annule (`rollback`) et on répond `409` avec un message court, `Email already registered`. |
+| `from None` | Ne rattache pas l'erreur de la base à la réponse : le client ne voit aucun détail interne (SEC-4). |
+
+**Pourquoi laisser la base vérifier le doublon**, plutôt que chercher l'e-mail avant d'insérer ? Entre la
+recherche et l'insertion, une deuxième requête pourrait passer. La contrainte `unique` de la base, elle, ne
+laisse jamais passer deux comptes identiques.
+
+### `tests/conftest.py`
+Les **fixtures** partagées par les tests : des objets préparés que pytest donne aux tests qui les demandent
+en paramètre.
+
+| Fixture | Rôle |
+|---------|------|
+| `db_session` | Une base SQLite **en mémoire**, vide, neuve pour chaque test, détruite après. `StaticPool` = toujours la même connexion, sinon chaque connexion verrait une autre base vide. |
+| `client` | Un `TestClient` dont les routes utilisent cette base de test. `dependency_overrides` remplace `get_db` par notre session. |
+
+### `tests/test_register.py`
+Les tests de l'inscription (US-1, SEC-1, SEC-4).
+
+| Test | Vérifie que… |
+|------|--------------|
+| `test_register_creates_account` | l'inscription répond `201` avec **exactement** `id` et `email`. `set(response.json())` ne garde que les clés du dictionnaire. |
+| `test_password_is_stored_as_argon2id_hash` | la base contient un hachage Argon2id, pas le mot de passe. |
+| `test_same_password_gives_different_hashes` | deux comptes avec le même mot de passe ont des hachages différents (sel). |
+| `test_email_is_case_insensitive` | `Alice@Example.COM` est refusé (`409`) si `alice@example.com` existe déjà. |
+| `test_invalid_email_is_rejected` | un e-mail mal formé est refusé (`422`). |
+| `test_unknown_field_is_rejected` | `is_admin` en plus est refusé (`422`, assignation de masse). |
+| `test_duplicate_email_is_rejected` | un e-mail déjà utilisé, même avec un autre mot de passe, est refusé (`409`) avec un message générique. |
+| `test_password_at_limits_is_accepted` | 15 et 128 caractères sont acceptés (`201`). |
+| `test_password_outside_limits_is_rejected` | 14 et 129 caractères sont refusés (`422`). |
+
+**Le mot de passe de test** est tiré au hasard à chaque lancement (`secrets.token_urlsafe(16)`) : aucun mot de
+passe écrit dans le code, même faux (Bandit le signalerait). Attention : `token_urlsafe(16)` compte 16 **octets**
+aléatoires, ce qui donne environ 22 caractères, pas 16. Pour une longueur exacte, on écrit `"x" * 15`.
+
+**Tests de limite :** on teste juste à l'intérieur (15, 128 : acceptés) et juste à l'extérieur (14, 129 : refusés)
+de chaque limite. Les limites sont **recopiées** dans le fichier de test (`PASSWORD_MIN_LENGTH = 15`…) au lieu
+d'être importées de `app/schemas.py`. C'est voulu : un test ne doit pas calculer ce qu'il attend à partir du code
+qu'il vérifie. Si quelqu'un change la limite dans le code seulement, le test échoue et oblige à décider
+consciemment. Le prix : deux endroits à modifier quand la règle change.
+
+**`@pytest.mark.parametrize`** lance la même fonction de test avec plusieurs valeurs. Chaque valeur donne un test
+séparé, nommé par `ids=` : `[shortest]`, `[longest]`, `[too_short]`, `[too_long]`. Si un cas échoue, le rapport
+dit lequel. On regroupe quand seule la **donnée** change ; on sépare en plusieurs fonctions quand la
+**vérification** change.
+
+### `Dockerfile` (différences avec hello-service)
+`RUN mkdir /app/data && chown appuser:appuser /app/data` crée le seul dossier où `appuser` peut écrire, pour le
+fichier SQLite ; le code reste en lecture seule. `ENV DATABASE_URL=sqlite:////app/data/auth.db` pointe la base
+vers ce dossier (quatre `/` : `sqlite:///` puis le chemin absolu `/app/...`). Temporaire : en phase 4, la base
+sera PostgreSQL, dans son propre conteneur.
 
 ## CI : `.github/workflows/ci.yml`
 

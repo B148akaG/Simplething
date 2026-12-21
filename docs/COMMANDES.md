@@ -74,7 +74,7 @@ propre `.venv` : les commandes sont les mêmes, seul le dossier change.
 
 ## Tests et qualité du code
 
-À lancer depuis `services/hello-service/`.
+À lancer depuis le dossier du service : `services/hello-service/` ou `services/auth-service/`.
 
 | Commande | Ce qu'elle fait |
 |----------|-----------------|
@@ -85,9 +85,17 @@ propre `.venv` : les commandes sont les mêmes, seul le dossier change.
 | `.venv/bin/mypy .` | **Vérificateur de types** : contrôle que les annotations (`-> dict[str, str]`, `-> None`…) correspondent à ce que fait le code, sans le lancer. Mode `strict` (dans `pyproject.toml`). |
 | `.venv/bin/pytest --cov=app --cov-report=term-missing` | Lance les tests **et** mesure la couverture du dossier `app/` : le % de lignes exécutées par les tests, avec les numéros des lignes non testées (colonne `Missing`). Le projet exige ≥ 80 %. |
 | `cd <dossier> && <commande>` | `&&` enchaîne deux commandes : la deuxième ne tourne que si la première a réussi. |
+| `.venv/bin/pytest -v` | Pareil, en mode bavard (*verbose*) : une ligne par test, avec `PASSED` ou `FAILED`. |
+| `.venv/bin/pytest tests/test_register.py::test_duplicate_email_is_rejected` | Lance **un seul** test : `fichier::nom_du_test`. |
+| `.venv/bin/pytest "tests/test_register.py::test_password_outside_limits_is_rejected[too_long]"` | Lance un seul cas d'un test paramétré : son nom est entre crochets. Les guillemets empêchent le terminal d'interpréter les `[ ]`. |
+| `services/auth-service/.venv/bin/ruff format services/auth-service` | Depuis la racine : on donne le chemin complet de ruff, puis le dossier à formater. |
 
 > ⚠️ Piège rencontré : `.venv/bin/pi install ...` (faute de frappe) → `No such file or directory`.
 > Grâce au `&&`, la suite de la chaîne (pytest) ne s'est pas lancée.
+
+> ⚠️ Piège rencontré : `ruff format` tout seul → `command not found`. ruff n'est pas installé pour tout le
+> système, seulement dans le `.venv` de chaque service. Il faut donc l'appeler par son chemin :
+> `.venv/bin/ruff` depuis le service, ou `services/auth-service/.venv/bin/ruff` depuis la racine.
 
 > 💡 Astuces terminal : la flèche ↑ rappelle la commande précédente (pour la corriger au lieu de tout retaper),
 > et la touche Tab complète les noms de fichiers et de commandes.
@@ -96,6 +104,8 @@ Lire le résultat de pytest :
 - `collected 1 item` : pytest a trouvé 1 test.
 - `tests/test_health.py .` : chaque `.` est un test réussi (`F` = échoué, `E` = erreur).
 - `1 passed, 1 warning` : le bilan. Un *warning* n'est pas un échec, mais il signale quelque chose à corriger.
+- En cas d'échec, pytest affiche la ligne fautive précédée de `>` et l'explication précédée de `E`, par exemple
+  `E  assert 201 == 422` : on attendait `422`, le serveur a répondu `201`.
 
 ## Docker
 
