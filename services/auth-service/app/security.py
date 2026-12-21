@@ -10,10 +10,5 @@ _hasher = PasswordHasher()
 
 def hash_password(password: str) -> str:
     """Return the Argon2id hash of a password, to store instead of the password itself."""
-    # TODO (toi) : renvoie le hash du mot de passe.
-    # Indices :
-    #   - L'objet _hasher ci-dessus a une methode .hash(...) qui prend le mot de passe.
-    #   - Une seule ligne : return ...
-    #   - Ne jamais afficher (print) ni journaliser le mot de passe.
+
     return _hasher.hash(password)
-    raise NotImplementedError

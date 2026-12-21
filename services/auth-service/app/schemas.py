@@ -2,6 +2,12 @@
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+# Password length limits (NIST SP 800-63B rev. 4). The tests keep their own copy on purpose.
+# min: a short password is easy to guess. max: hashing a huge text on purpose would keep the
+# server busy (denial of service).
+PASSWORD_MIN_LENGTH = 15
+PASSWORD_MAX_LENGTH = 128
+
 
 class RegisterRequest(BaseModel):
     """Body of POST /auth/register."""
@@ -13,9 +19,7 @@ class RegisterRequest(BaseModel):
 
     # EmailStr: format checked by email-validator (no DNS lookup, so no network call).
     email: EmailStr
-    # min_length: a short password is easy to guess. max_length: hashing a huge text on purpose
-    # would keep the server busy (denial of service).
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 class UserPublic(BaseModel):

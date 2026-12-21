@@ -2,6 +2,7 @@
 
 import secrets
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +13,14 @@ URL = "/auth/register"
 # A valid account used by most tests. The password is random at each run instead of written here:
 # no password in the code at all, not even a fake one (Bandit B105 would flag it, rightly so).
 VALID_ACCOUNT = {"email": "alice@example.com", "password": secrets.token_urlsafe(16)}
+
+# Password length limits, written here on purpose instead of imported from app.schemas:
+# the tests state the requirement on their own, so a change in the code alone makes them fail.
+# NIST SP 800-63B rev. 4: at least 15 characters when the password is the only factor.
+PASSWORD_MIN_LENGTH = 15
+# NIST SP 800-63B rev. 4: accept passwords of at least 64 characters (long passphrases,
+# password managers). 128 leaves room while still bounding the hashing work.
+PASSWORD_MAX_LENGTH = 128
 
 
 def test_register_creates_account(client: TestClient) -> None:
@@ -61,17 +70,27 @@ def test_unknown_field_is_rejected(client: TestClient) -> None:
     assert response.status_code == 422
 
 
-# TODO (toi) : ecris ces deux tests, sur le modele de ceux du dessus.
-#
-# 1. test_duplicate_email_is_rejected
-#    - Cree le compte VALID_ACCOUNT une premiere fois, puis une deuxieme fois.
-#    - La deuxieme reponse doit avoir le code 409 (Conflict).
-#    - Verifie aussi que response.json() vaut {"detail": "Email already registered"} :
-#      un message court, sans detail interne de la base de donnees (SEC-4).
-#
-# 2. test_short_password_is_rejected
-#    - Envoie un mot de passe de 11 caracteres : {**VALID_ACCOUNT, "password": ...}
-#    - Code attendu : 422 (donnees invalides).
-#    - Bonus : un 3e test avec un mot de passe de 129 caracteres ("x" * 129), refuse lui aussi.
-#
-# Chaque test prend client: TestClient en parametre et renvoie -> None.
+def test_duplicate_email_is_rejected(client: TestClient) -> None:
+    client.post(URL, json=VALID_ACCOUNT)
+    response = client.post(URL, json={**VALID_ACCOUNT, "password": secrets.token_urlsafe(16)})
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Email already registered"}
+
+
+# Boundary tests: just inside each limit must pass, just outside must fail.
+@pytest.mark.parametrize(
+    "length", [PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH], ids=["shortest", "longest"]
+)
+def test_password_at_limits_is_accepted(client: TestClient, length: int) -> None:
+    response = client.post(URL, json={**VALID_ACCOUNT, "password": "x" * length})
+
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "length", [PASSWORD_MIN_LENGTH - 1, PASSWORD_MAX_LENGTH + 1], ids=["too_short", "too_long"]
+)
+def test_password_outside_limits_is_rejected(client: TestClient, length: int) -> None:
+    response = client.post(URL, json={**VALID_ACCOUNT, "password": "x" * length})
+
+    assert response.status_code == 422
