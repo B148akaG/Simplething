@@ -16,3 +16,5 @@ htmlcov/
 *.env
 .env.*
 *.env.*
+# Local SQLite databases (created when a service runs on the developer's machine)
+*.db
